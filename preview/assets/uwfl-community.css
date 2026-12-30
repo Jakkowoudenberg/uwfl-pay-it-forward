@@ -72,3 +72,6 @@
 
 /* keep content clear of the fixed bottom bar on phones */
 @media (max-width:860px){.uc{padding-bottom:120px}}
+.uc-error p,.uc-contact-hint p{margin:0 0 10px}
+.uc-contact-hint{margin-top:20px;font-size:14px;color:var(--muted)}
+.uc-contact-link{display:inline-flex;align-items:center;border:1px solid var(--ink);border-radius:8px;padding:8px 14px;background:#fff;color:var(--ink);font-size:14px;font-weight:600}

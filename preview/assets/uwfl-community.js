@@ -14,7 +14,9 @@ const C={
  email:['E-mailadres','Email address','E-Mail-Adresse','Adresse e-mail','Correo electrónico','Indirizzo e-mail','E-mail','Adres e-mail'],
  login:['Inloggen','Log in','Anmelden','Se connecter','Iniciar sesión','Accedi','Entrar','Zaloguj się'],
  logout:['Uitloggen','Log out','Abmelden','Se déconnecter','Cerrar sesión','Esci','Sair','Wyloguj się'],
- loginFailed:['Inloggen lukt niet. Controleer je deelnemersnummer en e-mailadres.','We could not log you in. Please check your participant number and email address.','Anmeldung fehlgeschlagen. Bitte prüfe Teilnehmernummer und E-Mail-Adresse.','Connexion impossible. Vérifiez votre numéro de participant et votre adresse e-mail.','No se pudo iniciar sesión. Revisa tu número de participante y tu correo.','Accesso non riuscito. Controlla numero di partecipante ed e-mail.','Não foi possível entrar. Verifique o número de participante e o e-mail.','Logowanie nie powiodło się. Sprawdź numer uczestnika i adres e-mail.'],
+ loginFailed:["Inloggen lukt niet. Het e-mailadres komt niet overeen of staat nog niet bij UWFL geregistreerd. Controleer je gegevens of neem contact op met UWFL om je toegang tot de community te activeren.", "We could not log you in. The email address doesn't match or is not on file with UWFL yet. Please check your details, or contact UWFL to activate your community access.", "Anmeldung fehlgeschlagen. Die E-Mail-Adresse stimmt nicht überein oder ist bei UWFL noch nicht hinterlegt. Prüfe deine Angaben oder kontaktiere UWFL, um deinen Zugang zur Community zu aktivieren.", "Connexion impossible. L’adresse e-mail ne correspond pas ou n’est pas encore enregistrée auprès d’UWFL. Vérifiez vos informations ou contactez UWFL pour activer votre accès à la communauté.", "No se pudo iniciar sesión. El correo no coincide o UWFL aún no lo tiene registrado. Revisa tus datos o contacta con UWFL para activar tu acceso a la comunidad.", "Accesso non riuscito. L’indirizzo e-mail non corrisponde o non è ancora registrato presso UWFL. Controlla i tuoi dati o contatta UWFL per attivare l’accesso alla community.", "Não foi possível entrar. O e-mail não corresponde ou ainda não está registado na UWFL. Verifique os seus dados ou contacte a UWFL para ativar o seu acesso à comunidade.", "Logowanie nie powiodło się. Adres e-mail nie pasuje lub nie jest jeszcze zarejestrowany w UWFL. Sprawdź dane lub skontaktuj się z UWFL, aby aktywować dostęp do społeczności."],
+ contactHint:["Heb je nog geen e-mailadres bij UWFL geregistreerd? Neem eerst contact op met UWFL om je toegang tot de community te activeren.", "Have you not registered an email address with UWFL yet? Please contact UWFL first to activate your community access.", "Hast du noch keine E-Mail-Adresse bei UWFL registriert? Kontaktiere zuerst UWFL, um deinen Zugang zur Community zu aktivieren.", "Vous n’avez pas encore enregistré d’adresse e-mail auprès d’UWFL ? Contactez d’abord UWFL pour activer votre accès à la communauté.", "¿Aún no has registrado un correo en UWFL? Contacta primero con UWFL para activar tu acceso a la comunidad.", "Non hai ancora registrato un indirizzo e-mail presso UWFL? Contatta prima UWFL per attivare l’accesso alla community.", "Ainda não registou um e-mail na UWFL? Contacte primeiro a UWFL para ativar o seu acesso à comunidade.", "Nie masz jeszcze zarejestrowanego adresu e-mail w UWFL? Najpierw skontaktuj się z UWFL, aby aktywować dostęp do społeczności."],
+ contactButton:["Contact opnemen met UWFL", "Contact UWFL", "UWFL kontaktieren", "Contacter UWFL", "Contactar con UWFL", "Contatta UWFL", "Contactar a UWFL", "Skontaktuj się z UWFL"],
  sessionEnded:['Je sessie is verlopen. Log opnieuw in.','Your session has ended. Please log in again.','Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.','Votre session a expiré. Veuillez vous reconnecter.','Tu sesión ha terminado. Vuelve a iniciar sesión.','La sessione è scaduta. Accedi di nuovo.','A sua sessão terminou. Entre novamente.','Sesja wygasła. Zaloguj się ponownie.'],
  welcome:['Welkom,','Welcome,','Willkommen,','Bienvenue,','Bienvenido/a,','Benvenuto/a,','Bem-vindo/a,','Witaj,'],
  share:['Deel iets met de community…','Share something with the community…','Teile etwas mit der Community…','Partagez quelque chose avec la communauté…','Comparte algo con la comunidad…','Condividi qualcosa con la community…','Partilhe algo com a comunidade…','Podziel się czymś ze społecznością…'],
@@ -93,10 +95,12 @@ function gate(){
  '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p><p class="uc-lead">'+esc(t('gateIntro'))+'</p>'+
  '<form id="uc-login" class="uc-form" novalidate><label>'+esc(t('number'))+'<input name="number" inputmode="numeric" autocomplete="off" required maxlength="10" placeholder="#0000"></label>'+
  '<label>'+esc(t('email'))+'<input name="email" type="email" autocomplete="email" required maxlength="254"></label>'+
- (state.error?'<p class="uc-error" role="alert">'+esc(state.error)+'</p>':'')+
+ (state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p>'+contactLink()+'</div>':'')+
  '<button class="button" type="submit"'+(state.busy?' disabled':'')+'>'+esc(t('login'))+'</button></form>'+
+ (state.error?'':'<div class="uc-contact-hint"><p>'+esc(t('contactHint'))+'</p>'+contactLink()+'</div>')+
  '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';
 }
+function contactLink(){return '<a class="uc-contact-link" href="/information.html#contact">'+esc(t('contactButton'))+' ↗</a>';}
 function composer(){
  const d=state.draft;
  if(!state.composing)return '<button type="button" class="uc-composer-open" data-uc-compose>'+avatar(state.feed?.me?.name)+'<span>'+esc(t('share'))+'</span></button>';
@@ -180,7 +184,9 @@ document.addEventListener('submit',async e=>{
   state.busy=true;state.error='';
   try{const out=await call('login',{participant_number:number,email},false);token=out.token;try{sessionStorage.setItem(KEY,token);}catch{}state.status='loading';state.busy=false;await loadFeed();return;}
   catch(err){state.error=err.code==='rate_limited'?t('rateLimited'):t('loginFailed');}
-  state.busy=false;paint();return;
+  state.busy=false;paint();
+  const loginForm=document.getElementById('uc-login');if(loginForm){loginForm.number.value=number;loginForm.email.value=email;}
+  return;
  }
  if(f.id==='uc-post'){
   e.preventDefault();if(state.busy)return;

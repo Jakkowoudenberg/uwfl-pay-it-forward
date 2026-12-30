@@ -39,4 +39,43 @@ document.addEventListener('click',async e=>{
  try{await call('admin_hide',b.dataset.hidePost?{post_id:b.dataset.hidePost,hidden:b.dataset.hidden==='true'}:{comment_id:b.dataset.hideComment,hidden:b.dataset.hidden==='true'});await load();}
  catch(err){alert('Opslaan mislukt');b.disabled=false;}
 });
+let selectedParticipant=null;
+const pMessage=document.getElementById('participant-message');
+function participantMessage(text,isError=false){pMessage.textContent=text;pMessage.className=isError&&text?'uc-error':'';}
+function participantError(err){
+ return ({
+  not_found:'Geen deelnemer gevonden met dit nummer.',
+  invalid_number:'Vul een geldig deelnemersnummer in.',
+  invalid_email:'Vul een geldig e-mailadres in.',
+  not_approved:'Deze deelnemer is nog niet goedgekeurd. Het e-mailadres is niet gewijzigd.',
+  email_changed:'Het e-mailadres is intussen gewijzigd. Zoek de deelnemer opnieuw op.',
+  rate_limited:'Te veel pogingen. Probeer het later opnieuw.'
+ })[err.message]||'Er ging iets mis. Probeer het opnieuw.';
+}
+function showParticipant(p){
+ selectedParticipant=p;
+ const approved=p.status==='approved';
+ document.getElementById('participant-result').innerHTML='<div><strong>'+esc(p.name)+'</strong> #'+esc(String(p.participant_number).padStart(4,'0'))+
+ '<p>Huidig e-mailadres: '+esc(p.email||'Nog geen e-mailadres')+'</p>'+
+ (approved?'<form id="participant-email-form"><label>E-mailadres voor de community<input id="participant-email" type="email" autocomplete="off" maxlength="254" required value="'+esc(p.email)+'"></label><button class="button" type="submit">'+(p.email?'E-mailadres wijzigen':'E-mailadres opslaan en toegang activeren')+'</button></form>':'<p>Deze deelnemer is nog niet goedgekeurd.</p>')+'</div>';
+}
+document.getElementById('participant-search').addEventListener('submit',async e=>{
+ e.preventDefault();participantMessage('');
+ document.getElementById('participant-result').innerHTML='';selectedParticipant=null;
+ try{const out=await call('admin_participant',{participant_number:document.getElementById('participant-number').value});showParticipant(out.participant);}
+ catch(err){participantMessage(participantError(err),true);}
+});
+document.getElementById('participant-result').addEventListener('submit',async e=>{
+ if(e.target.id!=='participant-email-form')return;
+ e.preventDefault();
+ const p=selectedParticipant;if(!p)return;
+ const email=document.getElementById('participant-email').value.trim();
+ if(p.email&&p.email.toLowerCase()!==email.toLowerCase()&&!confirm('Het bestaande e-mailadres van '+p.name+' wijzigen naar '+email+'?'))return;
+ const b=e.target.querySelector('button');b.disabled=true;participantMessage('');
+ try{
+  const out=await call('admin_set_email',{participant_number:p.participant_number,email,previous_email:p.email});
+  showParticipant(out.participant);
+  participantMessage('Opgeslagen. De deelnemer kan nu inloggen op UWFL Community met dit e-mailadres.');
+ }catch(err){participantMessage(participantError(err),true);b.disabled=false;}
+});
 })();

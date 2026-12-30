@@ -20,8 +20,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const b64u = buf => Buffer.from(buf).toString('base64url');
 function secret() { return crypto.createHmac('sha256', config().key).update('uwfl-community-session-v1').digest(); }
-function sign(participantNumber) {
-  const payload = b64u(JSON.stringify({ n: participantNumber, exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600, r: crypto.randomBytes(8).toString('hex') }));
+function emailTag(value) { return crypto.createHmac('sha256', secret()).update('email:' + String(value || '').trim().toLowerCase()).digest('base64url').slice(0, 22); }
+function sign(participantNumber, email) {
+  const payload = b64u(JSON.stringify({ n: participantNumber, e: emailTag(email), exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600, r: crypto.randomBytes(8).toString('hex') }));
   const sig = b64u(crypto.createHmac('sha256', secret()).update(payload).digest());
   return payload + '.' + sig;
 }
@@ -35,7 +36,7 @@ function verify(token) {
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
     if (!Number.isInteger(data.n) || data.n < 1 || !(data.exp > Date.now() / 1000)) return null;
-    return data.n;
+    return { n: data.n, e: data.e || '' };
   } catch { return null; }
 }
 function bearer(event) {
@@ -43,10 +44,14 @@ function bearer(event) {
   return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
 }
 async function member(event) {
-  const number = verify(bearer(event));
-  if (!number) fail(401, 'login_required');
-  const rows = await db('registrations?select=participant_number,name,status&participant_number=eq.' + number + '&status=eq.approved&limit=1');
+  const session = verify(bearer(event));
+  if (!session) fail(401, 'login_required');
+  const number = session.n;
+  const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + number + '&status=eq.approved&limit=1');
   if (!rows[0]) fail(401, 'login_required');
+  const stored = String(rows[0].email || '').trim().toLowerCase();
+  // Changing the email ends sessions created with the previous address.
+  if (!stored || session.e !== emailTag(stored)) fail(401, 'login_required');
   return { number, name: cleanName(rows[0].name) };
 }
 function cleanName(name) {
@@ -68,15 +73,16 @@ async function login(event) {
   const data = body(event);
   const number = String(data.participant_number ?? '').trim().replace(/^#/, '');
   if (!/^[0-9]{1,9}$/.test(number) || +number < 1) fail(400, 'missing_credentials');
-  const supplied = String(data.email ?? '').trim().toLowerCase();
-  if (!supplied || supplied.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplied)) fail(400, 'missing_credentials');
+  const supplied = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + Number(number) + '&limit=1');
   const row = rows[0];
   const stored = String(row?.email || '').trim().toLowerCase();
-  const ok = !!row && row.status === 'approved' && !!stored &&
+  // Every failed login returns the same error, so callers cannot tell which numbers exist or lack an email.
+  const valid = !!supplied && supplied.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplied);
+  const ok = !!row && row.status === 'approved' && !!stored && valid &&
     crypto.timingSafeEqual(crypto.createHash('sha256').update(stored).digest(), crypto.createHash('sha256').update(supplied).digest());
   if (!ok) fail(403, 'credentials_mismatch');
-  return { ok: true, token: sign(row.participant_number), me: { participant_number: row.participant_number, name: cleanName(row.name) } };
+  return { ok: true, token: sign(row.participant_number, stored), me: { participant_number: row.participant_number, name: cleanName(row.name) } };
 }
 
 async function signedPhotos(ids) {
@@ -270,6 +276,39 @@ async function adminResolve(data) {
   return { ok: true };
 }
 
+function adminNumber(value) {
+  const number = String(value ?? '').trim().replace(/^#/, '');
+  if (!/^[0-9]{1,9}$/.test(number) || +number < 1) fail(400, 'invalid_number');
+  return Number(number);
+}
+async function adminParticipant(data) {
+  const number = adminNumber(data.participant_number);
+  const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + number + '&limit=1');
+  if (!rows[0]) fail(404, 'not_found');
+  const r = rows[0];
+  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '' } };
+}
+async function adminSetEmail(data) {
+  const number = adminNumber(data.participant_number);
+  if (typeof data.email !== 'string') fail(400, 'invalid_email');
+  const value = data.email.trim().toLowerCase();
+  if (!value || value.length > 254 || !/^[^\s@\u0000-\u001f\u007f]+@[^\s@\u0000-\u001f\u007f]+\.[^\s@\u0000-\u001f\u007f]+$/.test(value)) fail(400, 'invalid_email');
+  if (typeof data.previous_email !== 'string') fail(400, 'invalid_fields');
+  const rows = await db('registrations?select=id,participant_number,name,email,status&participant_number=eq.' + number + '&limit=1');
+  const row = rows[0];
+  if (!row) fail(404, 'not_found');
+  if (row.status !== 'approved') fail(409, 'not_approved');
+  if (String(row.email || '') !== data.previous_email) fail(409, 'email_changed');
+  // Only the email field is changed; the filter prevents overwriting a concurrent change.
+  const previous = row.email === null || row.email === undefined ? 'is.null' : 'eq.' + encodeURIComponent(row.email);
+  const saved = await db('registrations?id=eq.' + row.id + '&status=eq.approved&email=' + previous + '&select=participant_number,name,email,status', {
+    method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ email: value })
+  });
+  if (!Array.isArray(saved) || saved.length !== 1) fail(409, 'email_changed');
+  const r = saved[0];
+  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '' } };
+}
+
 exports.handler = async event => {
   if (event.httpMethod === 'OPTIONS') return reply(200, {});
   try {
@@ -281,6 +320,8 @@ exports.handler = async event => {
       if (action === 'admin_list') return reply(200, await adminList());
       if (action === 'admin_hide') return reply(200, await adminHide(data));
       if (action === 'admin_resolve') return reply(200, await adminResolve(data));
+      if (action === 'admin_participant') return reply(200, await adminParticipant(data));
+      if (action === 'admin_set_email') return reply(200, await adminSetEmail(data));
       fail(400, 'invalid_action');
     }
     if (action === 'login') return reply(200, await login(event));
