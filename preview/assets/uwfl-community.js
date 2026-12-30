@@ -1,0 +1,265 @@
+/* UWFL Community — members-only feed under the existing Community tab (#people).
+   Access is decided by the server: the feed is only returned with a valid signed session token. */
+(()=>{
+'use strict';
+const API='/.netlify/functions/community';
+const KEY='uwfl_community_session';
+const LANGS=['nl','en','de','fr','es','it','pt','pl'];
+// order: nl, en, de, fr, es, it, pt, pl
+const C={
+ title:['UWFL Community','UWFL Community','UWFL Community','UWFL Community','UWFL Community','UWFL Community','UWFL Community','UWFL Community'],
+ membersOnly:['Alleen voor leden – voor goedgekeurde UWFL-deelnemers','Members only – for approved UWFL participants','Nur für Mitglieder – für bestätigte UWFL-Teilnehmende','Réservé aux membres – pour les participants UWFL approuvés','Solo para miembros: para participantes aprobados de UWFL','Solo per i membri – per i partecipanti UWFL approvati','Apenas para membros – para participantes aprovados da UWFL','Tylko dla członków – dla zatwierdzonych uczestników UWFL'],
+ gateIntro:['Log in met je deelnemersnummer en het e-mailadres van je inschrijving om berichten te lezen en te plaatsen.','Log in with your participant number and the email address of your registration to read and share posts.','Melde dich mit deiner Teilnehmernummer und der E-Mail-Adresse deiner Anmeldung an, um Beiträge zu lesen und zu teilen.','Connectez-vous avec votre numéro de participant et l’adresse e-mail de votre inscription pour lire et publier des messages.','Inicia sesión con tu número de participante y el correo de tu inscripción para leer y publicar mensajes.','Accedi con il tuo numero di partecipante e l’e-mail della tua iscrizione per leggere e pubblicare messaggi.','Entre com o seu número de participante e o e-mail da sua inscrição para ler e publicar mensagens.','Zaloguj się numerem uczestnika i adresem e-mail z rejestracji, aby czytać i dodawać posty.'],
+ number:['Deelnemersnummer','Participant number','Teilnehmernummer','Numéro de participant','Número de participante','Numero di partecipante','Número de participante','Numer uczestnika'],
+ email:['E-mailadres','Email address','E-Mail-Adresse','Adresse e-mail','Correo electrónico','Indirizzo e-mail','E-mail','Adres e-mail'],
+ login:['Inloggen','Log in','Anmelden','Se connecter','Iniciar sesión','Accedi','Entrar','Zaloguj się'],
+ logout:['Uitloggen','Log out','Abmelden','Se déconnecter','Cerrar sesión','Esci','Sair','Wyloguj się'],
+ loginFailed:['Inloggen lukt niet. Controleer je deelnemersnummer en e-mailadres.','We could not log you in. Please check your participant number and email address.','Anmeldung fehlgeschlagen. Bitte prüfe Teilnehmernummer und E-Mail-Adresse.','Connexion impossible. Vérifiez votre numéro de participant et votre adresse e-mail.','No se pudo iniciar sesión. Revisa tu número de participante y tu correo.','Accesso non riuscito. Controlla numero di partecipante ed e-mail.','Não foi possível entrar. Verifique o número de participante e o e-mail.','Logowanie nie powiodło się. Sprawdź numer uczestnika i adres e-mail.'],
+ sessionEnded:['Je sessie is verlopen. Log opnieuw in.','Your session has ended. Please log in again.','Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.','Votre session a expiré. Veuillez vous reconnecter.','Tu sesión ha terminado. Vuelve a iniciar sesión.','La sessione è scaduta. Accedi di nuovo.','A sua sessão terminou. Entre novamente.','Sesja wygasła. Zaloguj się ponownie.'],
+ welcome:['Welkom,','Welcome,','Willkommen,','Bienvenue,','Bienvenido/a,','Benvenuto/a,','Bem-vindo/a,','Witaj,'],
+ share:['Deel iets met de community…','Share something with the community…','Teile etwas mit der Community…','Partagez quelque chose avec la communauté…','Comparte algo con la comunidad…','Condividi qualcosa con la community…','Partilhe algo com a comunidade…','Podziel się czymś ze społecznością…'],
+ newPost:['Nieuw bericht','New post','Neuer Beitrag','Nouveau message','Nueva publicación','Nuovo post','Nova publicação','Nowy post'],
+ placeholder:['Wat wil je delen of vragen?','What would you like to share or ask?','Was möchtest du teilen oder fragen?','Que souhaitez-vous partager ou demander ?','¿Qué quieres compartir o preguntar?','Cosa vuoi condividere o chiedere?','O que gostaria de partilhar ou perguntar?','Czym chcesz się podzielić lub o co zapytać?'],
+ addPhotos:['Foto’s toevoegen','Add photos','Fotos hinzufügen','Ajouter des photos','Añadir fotos','Aggiungi foto','Adicionar fotos','Dodaj zdjęcia'],
+ photosHint:['Alleen foto’s, maximaal 4. Ze worden automatisch verkleind.','Photos only, up to 4. They are resized automatically.','Nur Fotos, höchstens 4. Sie werden automatisch verkleinert.','Photos uniquement, 4 maximum. Elles sont redimensionnées automatiquement.','Solo fotos, máximo 4. Se redimensionan automáticamente.','Solo foto, massimo 4. Vengono ridimensionate automaticamente.','Apenas fotos, até 4. São redimensionadas automaticamente.','Tylko zdjęcia, maksymalnie 4. Są automatycznie zmniejszane.'],
+ askQuestion:['Dit is een vraag','This is a question','Das ist eine Frage','C’est une question','Es una pregunta','È una domanda','Isto é uma pergunta','To jest pytanie'],
+ question:['Vraag','Question','Frage','Question','Pregunta','Domanda','Pergunta','Pytanie'],
+ publish:['Plaatsen','Post','Veröffentlichen','Publier','Publicar','Pubblica','Publicar','Opublikuj'],
+ cancel:['Annuleren','Cancel','Abbrechen','Annuler','Cancelar','Annulla','Cancelar','Anuluj'],
+ posting:['Bezig met plaatsen…','Posting…','Wird veröffentlicht…','Publication…','Publicando…','Pubblicazione…','A publicar…','Publikowanie…'],
+ like:['Leuk','Like','Gefällt mir','J’aime','Me gusta','Mi piace','Gosto','Lubię to'],
+ comment:['Reageren','Comment','Kommentieren','Commenter','Comentar','Commenta','Comentar','Skomentuj'],
+ comments:['reacties','comments','Kommentare','commentaires','comentarios','commenti','comentários','komentarze'],
+ commentPlaceholder:['Schrijf een reactie…','Write a comment…','Schreibe einen Kommentar…','Écrivez un commentaire…','Escribe un comentario…','Scrivi un commento…','Escreva um comentário…','Napisz komentarz…'],
+ send:['Verstuur','Send','Senden','Envoyer','Enviar','Invia','Enviar','Wyślij'],
+ report:['Melden','Report','Melden','Signaler','Denunciar','Segnala','Denunciar','Zgłoś'],
+ reportPrompt:['Waarom wil je dit melden? (optioneel)','Why do you want to report this? (optional)','Warum möchtest du das melden? (optional)','Pourquoi voulez-vous le signaler ? (facultatif)','¿Por qué quieres denunciarlo? (opcional)','Perché vuoi segnalarlo? (facoltativo)','Porque quer denunciar? (opcional)','Dlaczego chcesz to zgłosić? (opcjonalnie)'],
+ reported:['Bedankt, je melding is doorgegeven aan het UWFL-team.','Thank you, your report has been sent to the UWFL team.','Danke, deine Meldung wurde an das UWFL-Team gesendet.','Merci, votre signalement a été transmis à l’équipe UWFL.','Gracias, tu denuncia se ha enviado al equipo de UWFL.','Grazie, la segnalazione è stata inviata al team UWFL.','Obrigado, a sua denúncia foi enviada à equipa UWFL.','Dziękujemy, zgłoszenie trafiło do zespołu UWFL.'],
+ remove:['Verwijderen','Delete','Löschen','Supprimer','Eliminar','Elimina','Eliminar','Usuń'],
+ confirmRemove:['Dit bericht verwijderen?','Delete this post?','Diesen Beitrag löschen?','Supprimer ce message ?','¿Eliminar esta publicación?','Eliminare questo post?','Eliminar esta publicação?','Usunąć ten post?'],
+ empty:['Nog geen berichten. Deel als eerste iets met de community!','No posts yet. Be the first to share something with the community!','Noch keine Beiträge. Teile als Erste/r etwas mit der Community!','Aucun message pour l’instant. Soyez le premier à partager quelque chose !','Aún no hay publicaciones. ¡Sé el primero en compartir algo!','Ancora nessun post. Condividi qualcosa per primo!','Ainda não há publicações. Seja o primeiro a partilhar algo!','Brak postów. Podziel się czymś jako pierwszy!'],
+ loading:['Even ophalen…','Loading…','Wird geladen…','Chargement…','Cargando…','Caricamento…','A carregar…','Ładowanie…'],
+ error:['Er ging iets mis. Probeer het opnieuw.','Something went wrong. Please try again.','Etwas ist schiefgelaufen. Bitte versuche es erneut.','Une erreur est survenue. Veuillez réessayer.','Algo salió mal. Inténtalo de nuevo.','Si è verificato un errore. Riprova.','Ocorreu um erro. Tente novamente.','Coś poszło nie tak. Spróbuj ponownie.'],
+ rateLimited:['Even geduld: je hebt kort na elkaar veel geplaatst. Probeer het later opnieuw.','Please wait: you have posted a lot in a short time. Try again later.','Bitte warte: du hast in kurzer Zeit viel gepostet. Versuche es später erneut.','Veuillez patienter : vous avez beaucoup publié en peu de temps. Réessayez plus tard.','Espera un poco: has publicado mucho en poco tiempo. Inténtalo más tarde.','Attendi: hai pubblicato molto in poco tempo. Riprova più tardi.','Aguarde: publicou muito em pouco tempo. Tente novamente mais tarde.','Poczekaj: w krótkim czasie dodano dużo treści. Spróbuj później.'],
+ tooLarge:['De foto is te groot. Kies een kleinere foto.','The photo is too large. Please choose a smaller photo.','Das Foto ist zu groß. Bitte wähle ein kleineres Foto.','La photo est trop grande. Choisissez une photo plus petite.','La foto es demasiado grande. Elige una foto más pequeña.','La foto è troppo grande. Scegli una foto più piccola.','A foto é demasiado grande. Escolha uma foto mais pequena.','Zdjęcie jest za duże. Wybierz mniejsze zdjęcie.'],
+ notImage:['Alleen foto’s kunnen worden geplaatst, geen video’s of andere bestanden.','Only photos can be added, no videos or other files.','Nur Fotos können hinzugefügt werden, keine Videos oder anderen Dateien.','Seules les photos peuvent être ajoutées, pas de vidéos ni d’autres fichiers.','Solo se pueden añadir fotos, no vídeos ni otros archivos.','Si possono aggiungere solo foto, non video o altri file.','Só é possível adicionar fotos, não vídeos ou outros ficheiros.','Można dodawać tylko zdjęcia, nie filmy ani inne pliki.'],
+ maxPhotos:['Maximaal 4 foto’s per bericht.','Up to 4 photos per post.','Höchstens 4 Fotos pro Beitrag.','4 photos maximum par message.','Máximo 4 fotos por publicación.','Massimo 4 foto per post.','Até 4 fotos por publicação.','Maksymalnie 4 zdjęcia na post.'],
+ directory:['Bekijk alle deelnemers','See all participants','Alle Teilnehmenden ansehen','Voir tous les participants','Ver todos los participantes','Vedi tutti i partecipanti','Ver todos os participantes','Zobacz wszystkich uczestników'],
+ backToCommunity:['Terug naar UWFL Community','Back to UWFL Community','Zurück zur UWFL Community','Retour à UWFL Community','Volver a UWFL Community','Torna a UWFL Community','Voltar à UWFL Community','Wróć do UWFL Community'],
+ all:['Alles','All','Alle','Tout','Todo','Tutto','Tudo','Wszystko'],
+ questions:['Vragen','Questions','Fragen','Questions','Preguntas','Domande','Perguntas','Pytania'],
+ you:['jij','you','du','vous','tú','tu','você','Ty'],
+ rules:['Wees vriendelijk en respectvol. Berichten zijn direct zichtbaar; het UWFL-team kan berichten verbergen.','Be kind and respectful. Posts appear immediately; the UWFL team can hide posts.','Sei freundlich und respektvoll. Beiträge sind sofort sichtbar; das UWFL-Team kann Beiträge ausblenden.','Soyez aimable et respectueux. Les messages sont visibles immédiatement ; l’équipe UWFL peut les masquer.','Sé amable y respetuoso. Las publicaciones aparecen al momento; el equipo de UWFL puede ocultarlas.','Sii gentile e rispettoso. I post sono visibili subito; il team UWFL può nasconderli.','Seja gentil e respeitoso. As publicações aparecem de imediato; a equipa UWFL pode ocultá-las.','Bądź miły i pełen szacunku. Posty są widoczne od razu; zespół UWFL może je ukryć.']
+};
+const lang=()=>{const l=(document.documentElement.lang||'en').slice(0,2).toLowerCase();return LANGS.includes(l)?l:'en';};
+const t=k=>{const row=C[k]||[k,k];return row[LANGS.indexOf(lang())]||row[1];};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nl=s=>esc(s).replace(/\n/g,'<br>');
+const heart='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13Z"/></svg>';
+
+let token='';try{token=sessionStorage.getItem(KEY)||'';}catch{}
+let state={status:token?'loading':'guest',feed:null,error:'',composing:false,draft:{body:'',kind:'post',photos:[]},filter:'all',openComments:new Set(),busy:false,notice:''};
+let directoryMode=false,directoryHTML='',rendering=false,lastLang='';
+
+async function call(action,data={},auth=true){
+ const headers={'Content-Type':'application/json'};
+ if(auth&&token)headers.Authorization='Bearer '+token;
+ const r=await fetch(API,{method:'POST',credentials:'omit',cache:'no-store',headers,body:JSON.stringify({action,...data}),signal:AbortSignal.timeout(55000)});
+ const raw=await r.text();let out=null;
+ try{out=JSON.parse(raw);}catch{throw Error(r.status===413?'tooLarge':'error');}
+ if(r.status===401&&auth){logout(false);throw Error('sessionEnded');}
+ if(!r.ok||out.ok===false){const e=Error((out&&out.error)||'error');e.code=(out&&out.error)||'';throw e;}
+ return out;
+}
+function message(err){const code=err&&(err.code||err.message);if(code==='rate_limited')return t('rateLimited');if(code==='tooLarge'||code==='image_too_large')return t('tooLarge');if(code==='sessionEnded'||code==='login_required')return t('sessionEnded');if(code==='invalid_image')return t('notImage');return t('error');}
+
+function onCommunityTab(){const h=location.hash.slice(1);return h==='people'||h==='community';}
+
+async function loadFeed(){
+ if(!token){state.status='guest';paint();return;}
+ state.status=state.feed?'ready':'loading';paint();
+ try{state.feed=await call('feed');state.status='ready';state.error='';}
+ catch(err){if(!token){state.status='guest';state.error=message(err);}else{state.status='error';state.error=message(err);}}
+ paint();
+}
+function logout(repaint=true){token='';try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
+
+function when(iso){try{return new Intl.DateTimeFormat(lang(),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));}catch{return '';}}
+function initials(name){return esc(String(name||'U').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());}
+function avatar(name){return '<span class="uc-avatar" aria-hidden="true">'+initials(name)+'</span>';}
+
+function gate(){
+ return '<div class="shell uc"><section class="uc-gate" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1 id="uc-title">'+t('title')+'</h1>'+
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p><p class="uc-lead">'+esc(t('gateIntro'))+'</p>'+
+ '<form id="uc-login" class="uc-form" novalidate><label>'+esc(t('number'))+'<input name="number" inputmode="numeric" autocomplete="off" required maxlength="10" placeholder="#0000"></label>'+
+ '<label>'+esc(t('email'))+'<input name="email" type="email" autocomplete="email" required maxlength="254"></label>'+
+ (state.error?'<p class="uc-error" role="alert">'+esc(state.error)+'</p>':'')+
+ '<button class="button" type="submit"'+(state.busy?' disabled':'')+'>'+esc(t('login'))+'</button></form>'+
+ '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';
+}
+function composer(){
+ const d=state.draft;
+ if(!state.composing)return '<button type="button" class="uc-composer-open" data-uc-compose>'+avatar(state.feed?.me?.name)+'<span>'+esc(t('share'))+'</span></button>';
+ return '<form id="uc-post" class="uc-composer"><h2>'+esc(t('newPost'))+'</h2><textarea name="body" maxlength="2000" rows="4" placeholder="'+esc(t('placeholder'))+'">'+esc(d.body)+'</textarea>'+
+ '<div class="uc-previews">'+d.photos.map((p,i)=>'<span class="uc-preview"><img src="'+esc(p.preview)+'" alt=""><button type="button" data-uc-remove-photo="'+i+'" aria-label="×">×</button></span>').join('')+'</div>'+
+ '<div class="uc-composer-tools"><label class="uc-photo-btn">📷 '+esc(t('addPhotos'))+'<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" multiple hidden data-uc-files></label>'+
+ '<label class="uc-check"><input type="checkbox" name="question"'+(d.kind==='question'?' checked':'')+'> '+esc(t('askQuestion'))+'</label></div>'+
+ '<p class="uc-hint">'+esc(t('photosHint'))+'</p>'+(state.error?'<p class="uc-error" role="alert">'+esc(state.error)+'</p>':'')+
+ '<div class="uc-composer-actions"><button type="button" class="button secondary" data-uc-cancel>'+esc(t('cancel'))+'</button><button type="submit" class="button"'+(state.busy?' disabled':'')+'>'+esc(state.busy?t('posting'):t('publish'))+'</button></div></form>';
+}
+function commentView(c,postId){
+ return '<div class="uc-comment">'+avatar(c.author.name)+'<div class="uc-comment-body"><strong>'+esc(c.author.name)+'</strong><p>'+nl(c.body)+'</p><div class="uc-meta"><time>'+esc(when(c.created_at))+'</time>'+
+ (c.mine?'<button type="button" class="uc-link" data-uc-delete-comment="'+esc(c.id)+'">'+esc(t('remove'))+'</button>':'<button type="button" class="uc-link" data-uc-report-comment="'+esc(c.id)+'">'+esc(t('report'))+'</button>')+'</div></div></div>';
+}
+function postView(p){
+  const n=p.comments.length;
+ return '<article class="uc-post" data-post="'+esc(p.id)+'"><header class="uc-post-head">'+avatar(p.author.name)+'<div><strong>'+esc(p.author.name)+'</strong> <span class="uc-num">#'+String(p.author.participant_number).padStart(4,'0')+'</span><div class="uc-meta"><time>'+esc(when(p.created_at))+'</time>'+(p.kind==='question'?'<span class="uc-tag">❓ '+esc(t('question'))+'</span>':'')+'</div></div></header>'+
+ (p.body.trim()?'<p class="uc-text">'+nl(p.body)+'</p>':'')+
+ (p.photos.length?'<div class="uc-photos uc-photos-'+p.photos.length+'">'+p.photos.map(ph=>'<a href="'+esc(ph.url)+'" target="_blank" rel="noopener"><img src="'+esc(ph.url)+'" alt="" loading="lazy"></a>').join('')+'</div>':'')+
+ '<div class="uc-counts">'+'<span>'+(p.likes?'♥ '+p.likes:'')+'</span><span>'+(n?n+' '+esc(t('comments')):'')+'</span></div>'+
+ '<div class="uc-actions"><button type="button" class="uc-action'+(p.liked?' is-liked':'')+'" data-uc-like="'+esc(p.id)+'" aria-pressed="'+p.liked+'">'+heart+'<span>'+esc(t('like'))+(p.likes?' · '+p.likes:'')+'</span></button>'+
+ '<button type="button" class="uc-action" data-uc-comments="'+esc(p.id)+'">💬 <span>'+esc(t('comment'))+'</span></button>'+
+ (p.mine?'<button type="button" class="uc-action" data-uc-delete="'+esc(p.id)+'">'+esc(t('remove'))+'</button>':'<button type="button" class="uc-action" data-uc-report="'+esc(p.id)+'">'+esc(t('report'))+'</button>')+'</div>'+
+ ((state.openComments.has(p.id)||p.comments.length)?'<div class="uc-comments">'+p.comments.map(c=>commentView(c,p.id)).join('')+'<form class="uc-comment-form" data-uc-comment-form="'+esc(p.id)+'"><input name="body" maxlength="1000" placeholder="'+esc(t('commentPlaceholder'))+'" autocomplete="off" required><button class="button" type="submit">'+esc(t('send'))+'</button></form></div>':'')+
+ '</article>';
+}
+function feedView(){
+ if(state.status==='loading')return '<div class="shell uc"><p class="uc-loading" role="status">'+esc(t('loading'))+'</p></div>';
+ if(state.status==='error')return '<div class="shell uc"><p class="uc-error" role="alert">'+esc(state.error)+'</p><button class="button" data-uc-reload>'+esc(t('loading'))+'</button></div>';
+ const me=state.feed?.me||{};
+ const posts=(state.feed?.posts||[]).filter(p=>state.filter==='all'||p.kind==='question');
+ return '<div class="shell uc"><div class="uc-head"><div><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-members small"><span aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p></div>'+
+ '<div class="uc-me"><span>'+esc(t('welcome'))+' <strong>'+esc(me.name||'')+'</strong></span><button type="button" class="uc-link" data-uc-logout>'+esc(t('logout'))+'</button></div></div>'+
+ '<div class="uc-layout"><div class="uc-main">'+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
+ '<div class="uc-filters" role="tablist"><button type="button" role="tab" aria-selected="'+(state.filter==='all')+'" data-uc-filter="all">'+esc(t('all'))+'</button><button type="button" role="tab" aria-selected="'+(state.filter==='question')+'" data-uc-filter="question">'+esc(t('questions'))+'</button></div>'+
+ (posts.length?posts.map(postView).join(''):'<p class="uc-empty">'+esc(t('empty'))+'</p>')+'</div>'+
+ '<aside class="uc-side"><p>'+esc(t('rules'))+'</p><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></aside></div></div>';
+}
+
+function paint(){
+ if(!onCommunityTab()||directoryMode)return;
+ const main=document.getElementById('main');if(!main)return;
+ rendering=true;
+ main.innerHTML=state.status==='guest'?gate():feedView();
+ lastLang=lang();
+ rendering=false;
+}
+function showDirectory(){
+ directoryMode=true;
+ const main=document.getElementById('main');
+ if(directoryHTML){rendering=true;main.innerHTML=directoryHTML;rendering=false;}
+ rendering=true;
+ const bar=document.createElement('div');bar.className='shell uc-back';bar.innerHTML='<a href="#people" class="text-link" data-uc-back>← '+esc(t('backToCommunity'))+'</a>';
+ main.prepend(bar);rendering=false;
+}
+
+// Client-side resize/compress, same approach as the Safari upload fix: JPEG fallback when WebP encoding is unavailable.
+async function compress(file){
+ if(!/^image\//.test(file.type)&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))throw Error('notImage');
+ if(/^video\//.test(file.type))throw Error('notImage');
+ const url=URL.createObjectURL(file);
+ try{
+  const img=new Image();img.src=url;
+  try{await img.decode();}catch{throw Error('notImage');}
+  const scale=Math.min(1,1600/img.width,1600/img.height),canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let data=canvas.toDataURL('image/webp',.84);
+  if(!data.startsWith('data:image/webp'))data=canvas.toDataURL('image/jpeg',.84);
+  for(const q of [0.74,0.64,0.54,0.44]){if(data.length<=900000)break;data=canvas.toDataURL('image/jpeg',q);}
+  if(data.length>1800000)throw Error('tooLarge');
+  return {data,preview:data,width:canvas.width,height:canvas.height};
+ }finally{URL.revokeObjectURL(url);}
+}
+
+document.addEventListener('submit',async e=>{
+ const f=e.target;
+ if(f.id==='uc-login'){
+  e.preventDefault();if(state.busy)return;
+  const number=f.number.value,email=f.email.value;
+  state.busy=true;state.error='';
+  try{const out=await call('login',{participant_number:number,email},false);token=out.token;try{sessionStorage.setItem(KEY,token);}catch{}state.status='loading';state.busy=false;await loadFeed();return;}
+  catch(err){state.error=err.code==='rate_limited'?t('rateLimited'):t('loginFailed');}
+  state.busy=false;paint();return;
+ }
+ if(f.id==='uc-post'){
+  e.preventDefault();if(state.busy)return;
+  const d=state.draft;d.body=f.body.value;d.kind=f.question.checked?'question':'post';
+  if(!d.body.trim()&&!d.photos.length)return;
+  state.busy=true;state.error='';paint();
+  try{
+   const ids=[];
+   for(const p of d.photos){if(!p.id){const up=await call('upload',{fileData:p.data,width:p.width,height:p.height});p.id=up.photo_id;}ids.push(p.id);}
+   await call('post',{body:d.body,kind:d.kind,photo_ids:ids});
+   state.draft={body:'',kind:'post',photos:[]};state.composing=false;state.busy=false;
+   await loadFeed();return;
+  }catch(err){state.error=message(err);}
+  state.busy=false;paint();return;
+ }
+ if(f.matches('[data-uc-comment-form]')){
+  e.preventDefault();const id=f.dataset.ucCommentForm,text=f.body.value.trim();if(!text)return;
+  try{await call('comment',{post_id:id,body:text});state.openComments.add(id);await loadFeed();}catch(err){state.notice=message(err);paint();}
+ }
+});
+
+document.addEventListener('click',async e=>{
+ const el=e.target.closest?.('[data-uc-directory],[data-uc-back],[data-uc-compose],[data-uc-cancel],[data-uc-logout],[data-uc-like],[data-uc-comments],[data-uc-report],[data-uc-report-comment],[data-uc-delete],[data-uc-delete-comment],[data-uc-filter],[data-uc-remove-photo],[data-uc-reload]');
+ if(!el)return;
+ e.preventDefault();
+ if(el.hasAttribute('data-uc-directory')){showDirectory();return;}
+ if(el.hasAttribute('data-uc-back')){directoryMode=false;paint();window.scrollTo(0,0);return;}
+ if(el.hasAttribute('data-uc-compose')){state.composing=true;paint();document.querySelector('#uc-post textarea')?.focus();return;}
+ if(el.hasAttribute('data-uc-cancel')){state.composing=false;state.draft={body:'',kind:'post',photos:[]};state.error='';paint();return;}
+ if(el.hasAttribute('data-uc-logout')){logout();return;}
+ if(el.hasAttribute('data-uc-reload')){loadFeed();return;}
+ if(el.dataset.ucFilter){state.filter=el.dataset.ucFilter;paint();return;}
+ if(el.dataset.ucRemovePhoto){state.draft.photos.splice(Number(el.dataset.ucRemovePhoto),1);paint();return;}
+ if(el.dataset.ucComments){const id=el.dataset.ucComments;state.openComments.has(id)?state.openComments.delete(id):state.openComments.add(id);paint();if(state.openComments.has(id))document.querySelector('[data-uc-comment-form="'+CSS.escape(id)+'"] input')?.focus();return;}
+ if(el.dataset.ucLike){
+  const id=el.dataset.ucLike,p=state.feed?.posts.find(x=>x.id===id);if(!p||p.busy)return;p.busy=true;
+  const was=p.liked;p.liked=!was;p.likes=Math.max(0,p.likes+(was?-1:1));paint();
+  try{const out=await call('like',{post_id:id,liked:!was});p.liked=out.liked;p.likes=out.likes;}catch(err){p.liked=was;p.likes=Math.max(0,p.likes+(was?1:-1));state.notice=message(err);}
+  p.busy=false;paint();return;
+ }
+ if(el.dataset.ucReport||el.dataset.ucReportComment){
+  const reason=prompt(t('reportPrompt'));if(reason===null)return;
+  try{await call('report',el.dataset.ucReport?{post_id:el.dataset.ucReport,reason}:{comment_id:el.dataset.ucReportComment,reason});state.notice=t('reported');}catch(err){state.notice=message(err);}
+  paint();return;
+ }
+ if(el.dataset.ucDelete){if(!confirm(t('confirmRemove')))return;try{await call('delete',{post_id:el.dataset.ucDelete});await loadFeed();}catch(err){state.notice=message(err);paint();}return;}
+ if(el.dataset.ucDeleteComment){try{await call('delete',{comment_id:el.dataset.ucDeleteComment});await loadFeed();}catch(err){state.notice=message(err);paint();}}
+});
+
+document.addEventListener('change',async e=>{
+ const input=e.target;
+ if(input.matches?.('#uc-post textarea'))return;
+ if(input.matches?.('#uc-post input[name=question]')){state.draft.kind=input.checked?'question':'post';return;}
+ if(!input.matches?.('[data-uc-files]'))return;
+ const form=document.getElementById('uc-post');if(form){state.draft.body=form.body.value;state.draft.kind=form.question.checked?'question':'post';}
+ const files=[...input.files];state.error='';
+ for(const file of files){
+  if(state.draft.photos.length>=4){state.error=t('maxPhotos');break;}
+  if(/^video\//.test(file.type)){state.error=t('notImage');continue;}
+  try{state.draft.photos.push(await compress(file));}catch(err){state.error=err.message==='tooLarge'?t('tooLarge'):t('notImage');}
+ }
+ paint();
+});
+document.addEventListener('input',e=>{if(e.target.matches?.('#uc-post textarea'))state.draft.body=e.target.value;});
+
+function sync(){
+ if(!onCommunityTab()){directoryMode=false;return;}
+ const main=document.getElementById('main');if(!main)return;
+ if(directoryMode){if(!main.querySelector('.uc-back'))showDirectory();return;}
+ if(!main.querySelector('.uc')){
+  // Keep the original participant directory so members can still open it.
+  if(main.querySelector('.card,.page-head'))directoryHTML=main.innerHTML;
+  paint();
+ }else if(lastLang!==lang())paint();
+}
+const mainEl=document.getElementById('main');
+if(mainEl)new MutationObserver(()=>{if(!rendering)sync();}).observe(mainEl,{childList:true});
+window.addEventListener('hashchange',()=>{directoryMode=false;setTimeout(sync,0);});
+document.addEventListener('change',e=>{if(e.target.matches?.('select.language'))setTimeout(sync,0);});
+sync();
+if(token)loadFeed();
+})();

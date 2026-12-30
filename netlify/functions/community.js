@@ -1,0 +1,301 @@
+'use strict';
+// UWFL Community: members-only feed for approved participants.
+// Login = participant number + the email on the registration. The server issues a signed,
+// expiring session token; every read and write verifies it and re-checks approval.
+// Emails are never returned. Tables have RLS with no anon access; only this function (service key) reads them.
+const crypto = require('node:crypto');
+const core = require('../lib/core');
+const { reply, fail, body, limit, storage, config, admin } = core;
+// PostgREST answers writes with an empty body when nothing is returned (e.g. ignored duplicates); treat that as success.
+async function db(path, options = {}) {
+  try { return await core.db(path, options); }
+  catch (error) { if (error instanceof SyntaxError && options.method && options.method !== 'GET') return []; throw error; }
+}
+
+const SESSION_HOURS = 24 * 14;
+const MAX_POST = 2000, MAX_COMMENT = 1000, MAX_REASON = 500, MAX_PHOTOS = 4;
+const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
+const BUCKET = 'community-photos';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const b64u = buf => Buffer.from(buf).toString('base64url');
+function secret() { return crypto.createHmac('sha256', config().key).update('uwfl-community-session-v1').digest(); }
+function sign(participantNumber) {
+  const payload = b64u(JSON.stringify({ n: participantNumber, exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600, r: crypto.randomBytes(8).toString('hex') }));
+  const sig = b64u(crypto.createHmac('sha256', secret()).update(payload).digest());
+  return payload + '.' + sig;
+}
+function verify(token) {
+  if (typeof token !== 'string' || token.length > 600) return null;
+  const [payload, sig] = token.split('.');
+  if (!payload || !sig) return null;
+  const expected = b64u(crypto.createHmac('sha256', secret()).update(payload).digest());
+  const a = Buffer.from(sig), b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    if (!Number.isInteger(data.n) || data.n < 1 || !(data.exp > Date.now() / 1000)) return null;
+    return data.n;
+  } catch { return null; }
+}
+function bearer(event) {
+  const h = String(event.headers?.authorization || event.headers?.Authorization || '');
+  return h.startsWith('Bearer ') ? h.slice(7).trim() : '';
+}
+async function member(event) {
+  const number = verify(bearer(event));
+  if (!number) fail(401, 'login_required');
+  const rows = await db('registrations?select=participant_number,name,status&participant_number=eq.' + number + '&status=eq.approved&limit=1');
+  if (!rows[0]) fail(401, 'login_required');
+  return { number, name: cleanName(rows[0].name) };
+}
+function cleanName(name) {
+  const value = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
+  return value || 'UWFL participant';
+}
+function clean(value, max, required = true) {
+  if (value === undefined || value === null) value = '';
+  if (typeof value !== 'string') fail(400, 'invalid_fields');
+  const result = value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  if (result.length > max || (required && !result)) fail(400, 'invalid_fields');
+  return result;
+}
+const uuid = value => { if (typeof value !== 'string' || !UUID.test(value)) fail(400, 'invalid_id'); return value.toLowerCase(); };
+const inList = ids => '(' + ids.join(',') + ')';
+
+async function login(event) {
+  limit(event, 10, 'community-login');
+  const data = body(event);
+  const number = String(data.participant_number ?? '').trim().replace(/^#/, '');
+  if (!/^[0-9]{1,9}$/.test(number) || +number < 1) fail(400, 'missing_credentials');
+  const supplied = String(data.email ?? '').trim().toLowerCase();
+  if (!supplied || supplied.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplied)) fail(400, 'missing_credentials');
+  const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + Number(number) + '&limit=1');
+  const row = rows[0];
+  const stored = String(row?.email || '').trim().toLowerCase();
+  const ok = !!row && row.status === 'approved' && !!stored &&
+    crypto.timingSafeEqual(crypto.createHash('sha256').update(stored).digest(), crypto.createHash('sha256').update(supplied).digest());
+  if (!ok) fail(403, 'credentials_mismatch');
+  return { ok: true, token: sign(row.participant_number), me: { participant_number: row.participant_number, name: cleanName(row.name) } };
+}
+
+async function signedPhotos(ids) {
+  const map = new Map();
+  if (!ids.length) return map;
+  const rows = await db('community_photos?select=id,path,width,height&id=in.' + inList(ids));
+  if (!rows.length) return map;
+  const response = await storage('object/sign/' + BUCKET, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: 3600, paths: rows.map(r => r.path) }) });
+  if (!response.ok) return map;
+  const signed = await response.json();
+  const byPath = new Map((Array.isArray(signed) ? signed : []).map(s => [String(s.path || '').replace(/^\/?/, ''), s.signedURL || s.signedUrl]));
+  for (const row of rows) {
+    const s = byPath.get(row.path) || byPath.get(BUCKET + '/' + row.path);
+    if (s) map.set(row.id, { url: config().url + '/storage/v1' + (s.startsWith('/') ? s : '/' + s), width: row.width, height: row.height });
+  }
+  return map;
+}
+
+async function feed(me) {
+  const posts = await db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,created_at&hidden=eq.false&order=created_at.desc&limit=50');
+  const ids = posts.map(p => p.id);
+  let comments = [], likes = [];
+  if (ids.length) {
+    [comments, likes] = await Promise.all([
+      db('community_comments?select=id,post_id,participant_number,author_name,body,created_at&hidden=eq.false&post_id=in.' + inList(ids) + '&order=created_at.asc&limit=2000'),
+      db('community_likes?select=post_id,participant_number&post_id=in.' + inList(ids) + '&limit=20000')
+    ]);
+  }
+  const photoIds = [...new Set(posts.flatMap(p => p.photo_ids || []))];
+  const photos = await signedPhotos(photoIds);
+  return {
+    ok: true,
+    me: { participant_number: me.number, name: me.name },
+    posts: posts.map(p => {
+      const postLikes = likes.filter(l => l.post_id === p.id);
+      return {
+        id: p.id, kind: p.kind, body: p.body, created_at: p.created_at,
+        author: { name: p.author_name, participant_number: p.participant_number },
+        mine: p.participant_number === me.number,
+        photos: (p.photo_ids || []).map(id => photos.get(id)).filter(Boolean),
+        likes: postLikes.length,
+        liked: postLikes.some(l => l.participant_number === me.number),
+        comments: comments.filter(c => c.post_id === p.id).map(c => ({
+          id: c.id, body: c.body, created_at: c.created_at,
+          author: { name: c.author_name, participant_number: c.participant_number },
+          mine: c.participant_number === me.number
+        }))
+      };
+    })
+  };
+}
+
+async function recentCount(table, number, minutes) {
+  const since = new Date(Date.now() - minutes * 60000).toISOString();
+  const rows = await db(table + '?select=created_at&participant_number=eq.' + number + '&created_at=gte.' + encodeURIComponent(since) + '&limit=100');
+  return rows.length;
+}
+
+async function uploadPhoto(event, me) {
+  limit(event, 30, 'community-upload');
+  if (await recentCount('community_photos', me.number, 60) >= 40) fail(429, 'rate_limited');
+  const data = body(event);
+  if (typeof data.fileData !== 'string' || data.fileData.length > 2.2e6) fail(400, 'image_too_large');
+  const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(data.fileData);
+  if (!match) fail(400, 'invalid_image');
+  const bytes = Buffer.from(match[2], 'base64');
+  if (bytes.length < 12) fail(400, 'invalid_image');
+  if (bytes.length > MAX_PHOTO_BYTES) fail(400, 'image_too_large');
+  let ext = '', mime = '';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) { ext = 'jpg'; mime = 'image/jpeg'; }
+  else if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) { ext = 'png'; mime = 'image/png'; }
+  else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') { ext = 'webp'; mime = 'image/webp'; }
+  if (!ext || mime !== match[1]) fail(400, 'invalid_image');
+  const dim = v => Number.isInteger(v) && v > 0 && v <= 10000 ? v : null;
+  const path = me.number + '/' + crypto.randomUUID() + '.' + ext;
+  const up = await storage('object/' + BUCKET + '/' + path, { method: 'POST', headers: { 'Content-Type': mime, 'x-upsert': 'false' }, body: bytes });
+  if (!up.ok) fail(502, 'upload_failed');
+  const saved = await db('community_photos', { method: 'POST', body: JSON.stringify({ participant_number: me.number, path, bytes: bytes.length, mime, width: dim(data.width), height: dim(data.height) }) });
+  if (!saved[0]) fail(502, 'upload_failed');
+  return { ok: true, photo_id: saved[0].id, bytes: bytes.length };
+}
+
+async function createPost(me, data) {
+  if (await recentCount('community_posts', me.number, 10) >= 5) fail(429, 'rate_limited');
+  const text = clean(data.body, MAX_POST, false);
+  const kind = data.kind === 'question' ? 'question' : 'post';
+  let photoIds = Array.isArray(data.photo_ids) ? data.photo_ids.map(uuid) : [];
+  photoIds = [...new Set(photoIds)];
+  if (photoIds.length > MAX_PHOTOS) fail(400, 'too_many_photos');
+  if (!text && !photoIds.length) fail(400, 'invalid_fields');
+  if (photoIds.length) {
+    const owned = await db('community_photos?select=id&participant_number=eq.' + me.number + '&post_id=is.null&id=in.' + inList(photoIds));
+    if (owned.length !== photoIds.length) fail(400, 'invalid_photo');
+  }
+  const saved = await db('community_posts', { method: 'POST', body: JSON.stringify({ participant_number: me.number, author_name: me.name, kind, body: text || ' ', photo_ids: photoIds }) });
+  if (!saved[0]) fail(502, 'service_unavailable');
+  if (photoIds.length) await db('community_photos?id=in.' + inList(photoIds), { method: 'PATCH', body: JSON.stringify({ post_id: saved[0].id }) });
+  return { ok: true, id: saved[0].id };
+}
+
+async function visiblePost(id) {
+  const rows = await db('community_posts?select=id&id=eq.' + id + '&hidden=eq.false');
+  if (!rows[0]) fail(404, 'not_found');
+}
+
+async function like(me, data) {
+  const id = uuid(data.post_id);
+  if (typeof data.liked !== 'boolean') fail(400, 'invalid_fields');
+  await visiblePost(id);
+  if (data.liked) {
+    await db('community_likes?on_conflict=post_id,participant_number', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates' }, body: JSON.stringify({ post_id: id, participant_number: me.number }) });
+  } else {
+    await db('community_likes?post_id=eq.' + id + '&participant_number=eq.' + me.number, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+  }
+  const rows = await db('community_likes?select=participant_number&post_id=eq.' + id);
+  return { ok: true, post_id: id, liked: data.liked, likes: rows.length };
+}
+
+async function comment(me, data) {
+  if (await recentCount('community_comments', me.number, 10) >= 20) fail(429, 'rate_limited');
+  const id = uuid(data.post_id);
+  const text = clean(data.body, MAX_COMMENT, true);
+  await visiblePost(id);
+  const saved = await db('community_comments', { method: 'POST', body: JSON.stringify({ post_id: id, participant_number: me.number, author_name: me.name, body: text }) });
+  return { ok: true, id: saved[0]?.id };
+}
+
+async function report(me, data) {
+  const reason = clean(data.reason, MAX_REASON, false);
+  const row = { reporter_number: me.number, reason };
+  if (data.comment_id) {
+    const cid = uuid(data.comment_id);
+    const c = await db('community_comments?select=id,post_id&id=eq.' + cid + '&hidden=eq.false');
+    if (!c[0]) fail(404, 'not_found');
+    row.comment_id = cid; row.post_id = c[0].post_id;
+  } else {
+    row.post_id = uuid(data.post_id);
+    await visiblePost(row.post_id);
+  }
+  const since = new Date(Date.now() - 60 * 60000).toISOString();
+  const recent = await db('community_reports?select=id&reporter_number=eq.' + me.number + '&created_at=gte.' + encodeURIComponent(since));
+  if (recent.length >= 20) fail(429, 'rate_limited');
+  await db('community_reports', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(row) });
+  return { ok: true };
+}
+
+async function remove(me, data) {
+  // Authors may delete their own post or comment.
+  if (data.comment_id) {
+    const cid = uuid(data.comment_id);
+    await db('community_comments?id=eq.' + cid + '&participant_number=eq.' + me.number, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+    return { ok: true };
+  }
+  const id = uuid(data.post_id);
+  const rows = await db('community_posts?select=id,photo_ids&id=eq.' + id + '&participant_number=eq.' + me.number);
+  if (!rows[0]) fail(404, 'not_found');
+  await deletePhotos(rows[0].photo_ids || []);
+  await db('community_posts?id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+  return { ok: true };
+}
+async function deletePhotos(ids) {
+  if (!ids.length) return;
+  const rows = await db('community_photos?select=id,path&id=in.' + inList(ids));
+  if (rows.length) await storage('object/' + BUCKET, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prefixes: rows.map(r => r.path) }) });
+  await db('community_photos?id=in.' + inList(ids), { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+}
+
+async function adminList() {
+  const [posts, comments, reports] = await Promise.all([
+    db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,hidden,created_at&order=created_at.desc&limit=200'),
+    db('community_comments?select=id,post_id,participant_number,author_name,body,hidden,created_at&order=created_at.asc&limit=2000'),
+    db('community_reports?select=id,post_id,comment_id,reporter_number,reason,resolved,created_at&order=created_at.desc&limit=500')
+  ]);
+  const photos = await signedPhotos([...new Set(posts.flatMap(p => p.photo_ids || []))]);
+  return {
+    ok: true,
+    posts: posts.map(p => ({ ...p, photo_ids: undefined, photos: (p.photo_ids || []).map(id => photos.get(id)).filter(Boolean), comments: comments.filter(c => c.post_id === p.id) })),
+    reports
+  };
+}
+async function adminHide(data) {
+  if (typeof data.hidden !== 'boolean') fail(400, 'invalid_fields');
+  const patch = JSON.stringify({ hidden: data.hidden, hidden_at: data.hidden ? new Date().toISOString() : null });
+  if (data.comment_id) await db('community_comments?id=eq.' + uuid(data.comment_id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch });
+  else await db('community_posts?id=eq.' + uuid(data.post_id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: patch });
+  if (data.report_id) await db('community_reports?id=eq.' + uuid(data.report_id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ resolved: true }) });
+  return { ok: true };
+}
+async function adminResolve(data) {
+  await db('community_reports?id=eq.' + uuid(data.report_id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ resolved: true }) });
+  return { ok: true };
+}
+
+exports.handler = async event => {
+  if (event.httpMethod === 'OPTIONS') return reply(200, {});
+  try {
+    if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') fail(405, 'method_not_allowed');
+    const action = event.httpMethod === 'GET' ? 'feed' : String(body(event).action || '');
+    if (action.startsWith('admin_')) {
+      admin(event);
+      const data = event.httpMethod === 'GET' ? {} : body(event);
+      if (action === 'admin_list') return reply(200, await adminList());
+      if (action === 'admin_hide') return reply(200, await adminHide(data));
+      if (action === 'admin_resolve') return reply(200, await adminResolve(data));
+      fail(400, 'invalid_action');
+    }
+    if (action === 'login') return reply(200, await login(event));
+    limit(event, 120, 'community');
+    const me = await member(event);
+    if (action === 'feed') return reply(200, await feed(me));
+    const data = body(event);
+    if (action === 'upload') return reply(200, await uploadPhoto(event, me));
+    if (action === 'post') return reply(200, await createPost(me, data));
+    if (action === 'like') return reply(200, await like(me, data));
+    if (action === 'comment') return reply(200, await comment(me, data));
+    if (action === 'report') return reply(200, await report(me, data));
+    if (action === 'delete') return reply(200, await remove(me, data));
+    fail(400, 'invalid_action');
+  } catch (error) {
+    return reply(error.status || 502, { ok: false, error: error.status ? error.message : 'service_unavailable' });
+  }
+};

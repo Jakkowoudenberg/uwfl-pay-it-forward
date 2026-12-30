@@ -1,0 +1,42 @@
+(()=>{
+'use strict';
+const API='/.netlify/functions/community';
+let key='';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(action,data={}){
+ const r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({action,...data})});
+ const out=await r.json().catch(()=>({}));
+ if(!r.ok||out.ok===false)throw Error(out.error||'error');
+ return out;
+}
+const when=iso=>{try{return new Date(iso).toLocaleString('nl-NL');}catch{return '';}};
+async function load(){
+ const data=await call('admin_list');
+ const open=data.reports.filter(r=>!r.resolved);
+ document.getElementById('summary').textContent=data.posts.length+' berichten · '+open.length+' open meldingen';
+ const reportsFor=(postId,commentId)=>data.reports.filter(r=>(commentId?r.comment_id===commentId:r.post_id===postId&&!r.comment_id));
+ document.getElementById('posts').innerHTML=data.posts.map(p=>{
+  const reps=reportsFor(p.id);
+  return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> #'+String(p.participant_number).padStart(4,'0')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':'')+(p.hidden?' · <b>Verborgen</b>':'')+
+  '<p>'+esc(p.body).replace(/\n/g,'<br>')+'</p><div class="ca-photos">'+(p.photos||[]).map(ph=>'<img src="'+esc(ph.url)+'" alt="">').join('')+'</div>'+
+  reps.map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
+  '<div class="ca-row"><button data-hide-post="'+esc(p.id)+'" data-hidden="'+(!p.hidden)+'">'+(p.hidden?'Weer tonen':'Verbergen')+'</button></div>'+
+  p.comments.map(c=>'<div class="ca-comment"><strong>'+esc(c.author_name)+'</strong> #'+String(c.participant_number).padStart(4,'0')+(c.hidden?' · <b>Verborgen</b>':'')+'<br>'+esc(c.body)+
+   reportsFor(p.id,c.id).map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
+   '<div class="ca-row"><button data-hide-comment="'+esc(c.id)+'" data-hidden="'+(!c.hidden)+'">'+(c.hidden?'Reactie weer tonen':'Reactie verbergen')+'</button></div></div>').join('')+
+  '</article>';
+ }).join('')||'<p>Nog geen berichten.</p>';
+}
+document.getElementById('login-form').addEventListener('submit',async e=>{
+ e.preventDefault();key=document.getElementById('key').value;document.getElementById('key').value='';
+ try{await load();document.getElementById('login').hidden=true;document.getElementById('list').hidden=false;}
+ catch(err){key='';document.getElementById('login-error').textContent='Inloggen lukt niet.';}
+});
+document.getElementById('reload').onclick=()=>load();
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-hide-post],[data-hide-comment]');if(!b)return;
+ b.disabled=true;
+ try{await call('admin_hide',b.dataset.hidePost?{post_id:b.dataset.hidePost,hidden:b.dataset.hidden==='true'}:{comment_id:b.dataset.hideComment,hidden:b.dataset.hidden==='true'});await load();}
+ catch(err){alert('Opslaan mislukt');b.disabled=false;}
+});
+})();
