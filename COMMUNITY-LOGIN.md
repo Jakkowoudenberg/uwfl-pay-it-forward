@@ -49,3 +49,34 @@ See `scripts/mail/FLOORUM-PARTICIPANT-MAIL.md` for the wording to add to the ext
 ## Navigation
 
 Floorum is at #floorum and the public participant list is at #participants. Older #people and #community links redirect to the public participant list.
+
+## Official UWFL posts
+
+Apply `supabase/migrations/20261231_uwfl_floorum_official.sql` before deploying.
+Administrators can create, edit, pin and delete official posts in `/community-admin.html`.
+Official posts appear as United Wood Floor Layers and support up to four compressed photos.
+At most three posts can be pinned.
+
+The dedicated credential on the assistant box is stored in
+`/home/box/.secrets/uwfl_floorum_admin_token` (permissions 600), matching the Netlify
+production variable `UWFL_FLOORUM_ADMIN_TOKEN`. It is sent in the
+`X-UWFL-Floorum-Token` header and only permits official-post actions.
+The existing administrator password is unchanged. Never print or commit this credential.
+
+Run from the repository:
+
+```bash
+node scripts/floorum-post.mjs "Official update" --pin
+node scripts/floorum-post.mjs "News with photos" /path/photo1.jpg /path/photo2.jpg
+node scripts/floorum-post.mjs list
+node scripts/floorum-post.mjs edit <id> "Updated text"
+node scripts/floorum-post.mjs edit <id> --text-file /path/text.txt
+node scripts/floorum-post.mjs edit <id> --clear-photos
+node scripts/floorum-post.mjs pin <id>
+node scripts/floorum-post.mjs unpin <id>
+node scripts/floorum-post.mjs delete <id>
+node scripts/floorum-post.mjs "Check before publishing" --dry-run
+```
+
+Photos supplied with `edit` replace the existing photos. Publishing does not send email.
+Photo compression in the CLI uses the box's Python Pillow library.

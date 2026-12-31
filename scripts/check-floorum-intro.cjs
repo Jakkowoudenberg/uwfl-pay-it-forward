@@ -24,7 +24,7 @@ global.fetch=async(url,options={})=>{
   return true;
  });
  if(method==='POST'){
-  const row={id:crypto.randomUUID(),hidden:false,created_at:new Date().toISOString(),...data};
+  const row={id:crypto.randomUUID(),hidden:false,official:false,created_at:new Date().toISOString(),...data};
   if(p==='community_posts')assert(['post','question','intro'].includes(row.kind));
   tables[p].push(row);return json([row]);
  }

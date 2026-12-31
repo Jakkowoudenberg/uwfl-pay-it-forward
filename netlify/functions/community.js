@@ -106,7 +106,7 @@ async function introPrompt(me) {
 }
 async function feed(me) {
   const showIntro = introPrompt(me);
-  const posts = await db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,created_at&hidden=eq.false&order=created_at.desc&limit=50');
+  const posts = await db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,created_at,official,pinned,updated_at&hidden=eq.false&order=pinned.desc,created_at.desc&limit=50');
   const ids = posts.map(p => p.id);
   let comments = [], likes = [];
   if (ids.length) {
@@ -125,8 +125,9 @@ async function feed(me) {
       const postLikes = likes.filter(l => l.post_id === p.id);
       return {
         id: p.id, kind: p.kind, body: p.body, created_at: p.created_at,
+        official: p.official === true, pinned: p.pinned === true, updated_at: p.updated_at || null,
         author: { name: p.author_name, participant_number: p.participant_number },
-        mine: p.participant_number === me.number,
+        mine: !p.official && p.participant_number === me.number,
         photos: (p.photo_ids || []).map(id => photos.get(id)).filter(Boolean),
         likes: postLikes.length,
         liked: postLikes.some(l => l.participant_number === me.number),
@@ -263,10 +264,10 @@ async function remove(me, data) {
     return { ok: true };
   }
   const id = uuid(data.post_id);
-  const rows = await db('community_posts?select=id,photo_ids&id=eq.' + id + '&participant_number=eq.' + me.number);
+  const rows = await db('community_posts?select=id,photo_ids&id=eq.' + id + '&participant_number=eq.' + me.number + '&official=eq.false');
   if (!rows[0]) fail(404, 'not_found');
   await deletePhotos(rows[0].photo_ids || []);
-  await db('community_posts?id=eq.' + id, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+  await db('community_posts?id=eq.' + id + '&official=eq.false', { method: 'DELETE', headers: { Prefer: 'return=representation' } });
   return { ok: true };
 }
 async function deletePhotos(ids) {
@@ -278,14 +279,14 @@ async function deletePhotos(ids) {
 
 async function adminList() {
   const [posts, comments, reports] = await Promise.all([
-    db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,hidden,created_at&order=created_at.desc&limit=200'),
+    db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,hidden,created_at,official,pinned,updated_at&order=pinned.desc,created_at.desc&limit=200'),
     db('community_comments?select=id,post_id,participant_number,author_name,body,hidden,created_at&order=created_at.asc&limit=2000'),
     db('community_reports?select=id,post_id,comment_id,reporter_number,reason,resolved,created_at&order=created_at.desc&limit=500')
   ]);
   const photos = await signedPhotos([...new Set(posts.flatMap(p => p.photo_ids || []))]);
   return {
     ok: true,
-    posts: posts.map(p => ({ ...p, photo_ids: undefined, photos: (p.photo_ids || []).map(id => photos.get(id)).filter(Boolean), comments: comments.filter(c => c.post_id === p.id) })),
+    posts: posts.map(p => ({ ...p, photo_ids: undefined, photos: (p.photo_ids || []).filter(id => photos.has(id)).map(id => ({ ...photos.get(id), id })), comments: comments.filter(c => c.post_id === p.id) })),
     reports
   };
 }
@@ -300,6 +301,59 @@ async function adminHide(data) {
 async function adminResolve(data) {
   await db('community_reports?id=eq.' + uuid(data.report_id), { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ resolved: true }) });
   return { ok: true };
+}
+
+async function officialRpc(name, args) {
+  const { url, key } = config();
+  const response = await fetch(url + '/rest/v1/rpc/' + name, {
+    method:'POST', headers:{ apikey:key, Authorization:'Bearer ' + key, 'Content-Type':'application/json' },
+    body:JSON.stringify(args), signal:AbortSignal.timeout(18000)
+  });
+  if (!response.ok) fail(502, 'service_unavailable');
+  const result = await response.json();
+  if (result?.error) fail(result.error === 'not_found' ? 404 : result.error === 'pin_limit' ? 409 : 400, result.error);
+  if (!result?.ok) fail(502, 'service_unavailable');
+  return { ok:true, ...result };
+}
+async function officialPost(id) {
+  const rows = await db('community_posts?select=id,photo_ids,body,pinned&id=eq.' + uuid(id) + '&official=eq.true');
+  if (!rows[0]) fail(404, 'not_found');
+  return rows[0];
+}
+async function saveOfficial(data, edit) {
+  const existing = edit ? await officialPost(data.post_id) : null;
+  const text = clean(data.body !== undefined ? data.body : existing?.body, MAX_POST, false);
+  const input = data.photo_ids !== undefined ? data.photo_ids : (existing?.photo_ids || []);
+  if (!Array.isArray(input)) fail(400, 'invalid_photo');
+  const photoIds = input.map(uuid);
+  if (new Set(photoIds).size !== photoIds.length) fail(400, 'invalid_photo');
+  if (photoIds.length > MAX_PHOTOS) fail(400, 'too_many_photos');
+  if (!text && !photoIds.length) fail(400, 'invalid_fields');
+  const pinned = data.pinned !== undefined ? data.pinned : (existing?.pinned || false);
+  if (typeof pinned !== 'boolean') fail(400, 'invalid_fields');
+  const result = await officialRpc('community_save_official', {
+    p_id:existing?.id || null, p_body:text || ' ', p_photos:photoIds, p_pinned:pinned
+  });
+  if (result.removed?.length) {
+    try { await deletePhotos(result.removed); } catch { console.error('Official post saved; removed photo cleanup failed'); }
+  }
+  return { ok:true, id:result.id };
+}
+async function officialList() {
+  const all = await adminList();
+  return { ok:true, posts:all.posts.filter(p=>p.official).map(p=>({...p,comments:undefined})) };
+}
+function officialAdmin(event, action) {
+  const token = event.headers?.['x-uwfl-floorum-token'] || event.headers?.['X-UWFL-Floorum-Token'];
+  if (token === undefined) return admin(event);
+  const expected = process.env.UWFL_FLOORUM_ADMIN_TOKEN || '';
+  const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin'];
+  if (!expected || expected.length < 32 || typeof token !== 'string' ||
+      !crypto.timingSafeEqual(crypto.createHash('sha256').update(token).digest(), crypto.createHash('sha256').update(expected).digest())) {
+    limit(event,20,'admin-failure');
+    fail(401,'Unauthorized');
+  }
+  if (!allowed.includes(action)) fail(403,'forbidden');
 }
 
 function adminNumber(value) {
@@ -341,9 +395,23 @@ exports.handler = async event => {
     if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') fail(405, 'method_not_allowed');
     const action = event.httpMethod === 'GET' ? 'feed' : String(body(event).action || '');
     if (action.startsWith('admin_')) {
-      admin(event);
+      officialAdmin(event, action);
       const data = event.httpMethod === 'GET' ? {} : body(event);
       if (action === 'admin_list') return reply(200, await adminList());
+      if (action === 'admin_official_list') return reply(200, await officialList());
+      if (action === 'admin_official_upload') return reply(200, await uploadPhoto(event, { number:0 }));
+      if (action === 'admin_official_post') return reply(200, await saveOfficial(data, false));
+      if (action === 'admin_official_edit') return reply(200, await saveOfficial(data, true));
+      if (action === 'admin_official_pin') {
+        if (typeof data.pinned !== 'boolean') fail(400, 'invalid_fields');
+        return reply(200, await officialRpc('community_pin_official', { p_id:uuid(data.post_id), p_pinned:data.pinned }));
+      }
+      if (action === 'admin_official_delete') {
+        const existing = await officialPost(data.post_id);
+        await db('community_posts?id=eq.' + existing.id + '&official=eq.true', { method:'DELETE', headers:{ Prefer:'return=representation' } });
+        try { await deletePhotos(existing.photo_ids || []); } catch { console.error('Official post deleted; photo cleanup failed'); }
+        return reply(200, { ok:true });
+      }
       if (action === 'admin_hide') return reply(200, await adminHide(data));
       if (action === 'admin_resolve') return reply(200, await adminResolve(data));
       if (action === 'admin_participant') return reply(200, await adminParticipant(data));
