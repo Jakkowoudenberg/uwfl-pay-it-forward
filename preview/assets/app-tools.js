@@ -63,6 +63,6 @@ window.addEventListener('uwfl:installpromptused',event=>{if(installPrompt&&event
 window.addEventListener('appinstalled',()=>{installed=true;installPrompt=null;refresh();announce(text(document.documentElement.lang).installed);});
 displayMode?.addEventListener?.('change',event=>{if(event.matches){installed=true;refresh();}});
 document.addEventListener('click',event=>{const button=event.target.closest('[data-app-tool]');if(!button||button.disabled)return;if(button.dataset.appTool==='share')share(button);else install(button);});
-window.addEventListener('load',()=>{if(live()&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});});
+window.addEventListener('load',()=>{if(live()&&'serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});});
 window.UWFL_TOOLS={buttons,refresh,shareButton};
 })();
