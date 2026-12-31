@@ -94,3 +94,12 @@ dialog.uc-likers h2{margin:0;padding:0;font-size:20px;line-height:1.3}
 .uc-gate .uc-notice{margin:0 0 18px}
 
 .uc-subtitle{margin:6px 0 16px;color:var(--muted);font-size:16px;line-height:1.4}
+
+.uc-intro{background:#edf2e9;border:1px solid #cbd8c5;border-radius:14px;padding:20px;color:#24352b}
+.uc-intro h2{margin:0 0 8px;font-size:21px;line-height:1.3}
+.uc-intro p{margin:0 0 16px}
+.uc-intro-actions{display:flex;gap:10px;flex-wrap:wrap}
+.uc-intro-actions .button{flex:0 0 auto;justify-content:center}
+.uc-tag-intro{background:#e5eee0;color:#243f30}
+.uc-post-type{min-width:160px;flex:1 1 160px}
+.uc-composer .uc-post-type select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;color:var(--ink);font:inherit}

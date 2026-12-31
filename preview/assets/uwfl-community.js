@@ -14,6 +14,15 @@ const KEY='uwfl_community_session';
 const LANGS=['nl','en','de','fr','es','it','pt','pl'];
 // order: nl, en, de, fr, es, it, pt, pl
 const C={
+ introWelcome:["Welkom op het UWFL Floorum!","Welcome to the UWFL Floorum!","Willkommen im UWFL Floorum!","Bienvenue sur le UWFL Floorum !","¡Te damos la bienvenida al UWFL Floorum!","Ti diamo il benvenuto nel UWFL Floorum!","Boas-vindas ao UWFL Floorum!","Witamy na UWFL Floorum!"],
+ introAsk:["Stel jezelf kort voor aan de groep.","Briefly introduce yourself to the group","Stell dich der Gruppe kurz vor.","Présentez-vous brièvement au groupe.","Preséntate brevemente al grupo.","Presentati brevemente al gruppo.","Apresente-se brevemente ao grupo.","Przedstaw się krótko grupie."],
+ introStart:["Mezelf voorstellen","Introduce myself","Mich vorstellen","Me présenter","Presentarme","Presentarmi","Apresentar-me","Przedstaw się"],
+ introLater:["Later","Later","Später","Plus tard","Más tarde","Più tardi","Mais tarde","Później"],
+ postType:["Soort bericht","Post type","Art des Beitrags","Type de publication","Tipo de publicación","Tipo di pubblicazione","Tipo de publicação","Rodzaj posta"],
+ normalPost:["Bericht","Post","Beitrag","Publication","Publicación","Post","Publicação","Post"],
+ introduction:["Kennismaking","Introduction","Vorstellung","Présentation","Presentación","Presentazione","Apresentação","Przedstawienie się"],
+ introBadge:["Intro","Intro","Intro","Intro","Intro","Intro","Intro","Intro"],
+ introPlaceholder:["Vertel wie je bent, waar je vandaan komt en wat je graag doet met houten vloeren…","Tell us who you are, where you are from and what you enjoy about wood flooring…","Erzähl uns, wer du bist, woher du kommst und was dir an Holzböden gefällt…","Dites-nous qui vous êtes, d’où vous venez et ce que vous aimez dans les parquets…","Cuéntanos quién eres, de dónde eres y qué te gusta de los suelos de madera…","Raccontaci chi sei, da dove vieni e cosa ti piace dei pavimenti in legno…","Diga-nos quem é, de onde vem e do que gosta nos pavimentos de madeira…","Napisz, kim jesteś, skąd pochodzisz i co lubisz w drewnianych podłogach…"],
  fallbackIntro:['Log in met je deelnemersnummer en het e-mailadres van je inschrijving om berichten te lezen en te plaatsen.','Log in with your participant number and the email address of your registration to read and share posts.','Melde dich mit deiner Teilnehmernummer und der E-Mail-Adresse deiner Anmeldung an, um Beiträge zu lesen und zu teilen.','Connectez-vous avec votre numéro de participant et l’adresse e-mail de votre inscription pour lire et publier des messages.','Inicia sesión con tu número de participante y el correo de tu inscripción para leer y publicar mensajes.','Accedi con il tuo numero di partecipante e l’e-mail della tua iscrizione per leggere e pubblicare messaggi.','Entre com o seu número de participante e o e-mail da sua inscrição para ler e publicar mensagens.','Zaloguj się numerem uczestnika i adresem e-mail z rejestracji, aby czytać i dodawać posty.'],
  fallbackFailed:["Inloggen lukt niet. Het e-mailadres komt niet overeen of staat nog niet bij UWFL geregistreerd. Controleer je gegevens of neem contact op met UWFL om je toegang tot de community te activeren.", "We could not log you in. The email address doesn't match or is not on file with UWFL yet. Please check your details, or contact UWFL to activate your community access.", "Anmeldung fehlgeschlagen. Die E-Mail-Adresse stimmt nicht überein oder ist bei UWFL noch nicht hinterlegt. Prüfe deine Angaben oder kontaktiere UWFL, um deinen Zugang zur Community zu aktivieren.", "Connexion impossible. L’adresse e-mail ne correspond pas ou n’est pas encore enregistrée auprès d’UWFL. Vérifiez vos informations ou contactez UWFL pour activer votre accès à la communauté.", "No se pudo iniciar sesión. El correo no coincide o UWFL aún no lo tiene registrado. Revisa tus datos o contacta con UWFL para activar tu acceso a la comunidad.", "Accesso non riuscito. L’indirizzo e-mail non corrisponde o non è ancora registrato presso UWFL. Controlla i tuoi dati o contatta UWFL per attivare l’accesso alla community.", "Não foi possível entrar. O e-mail não corresponde ou ainda não está registado na UWFL. Verifique os seus dados ou contacte a UWFL para ativar o seu acesso à comunidade.", "Logowanie nie powiodło się. Adres e-mail nie pasuje lub nie jest jeszcze zarejestrowany w UWFL. Sprawdź dane lub skontaktuj się z UWFL, aby aktywować dostęp do społeczności."],
  usePassword:["Ik heb al een wachtwoord", "I already have a password", "Ich habe bereits ein Passwort", "J’ai déjà un mot de passe", "Ya tengo una contraseña", "Ho già una password", "Já tenho uma palavra-passe", "Mam już hasło"],
@@ -161,7 +170,7 @@ async function loadFeed(){
  catch(err){if(!token){state.status='guest';state.error=message(err);}else{state.status='error';state.error=message(err);}}
  paint();
 }
-function logout(repaint=true){closeLikers();token='';try{localStorage.removeItem(KEY);}catch{}try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
+function logout(repaint=true){closeLikers();token='';try{localStorage.removeItem(KEY);}catch{}try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;state.introError='';if(repaint)paint();}
 
 function when(iso){try{return new Intl.DateTimeFormat(lang(),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));}catch{return '';}}
 function initials(name){return esc(String(name||'U').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());}
@@ -266,13 +275,20 @@ function captureActivation(){
  return m[1];
 }
 function contactLink(){return '<a class="uc-contact-link" href="/information.html#contact">'+esc(t('contactButton'))+' ↗</a>';}
+function introPrompt(){
+ if(!state.feed?.show_intro_prompt||state.composing)return '';
+ return '<section class="uc-intro" aria-labelledby="uc-intro-title"><h2 id="uc-intro-title">'+esc(t('introWelcome'))+'</h2><p>'+esc(t('introAsk'))+'</p>'+
+ (state.introError?'<p class="uc-error" role="alert">'+esc(state.introError)+'</p>':'')+
+ '<div class="uc-intro-actions"><button type="button" class="button" data-uc-intro>'+esc(t('introStart'))+'</button><button type="button" class="button secondary" data-uc-intro-later'+(state.introBusy?' disabled':'')+'>'+esc(t('introLater'))+'</button></div></section>';
+}
+function composerKind(f){const k=f.elements.post_type.value;return ['question','intro'].includes(k)?k:'post';}
 function composer(){
  const d=state.draft;
  if(!state.composing)return '<button type="button" class="uc-composer-open" data-uc-compose>'+avatar(state.feed?.me?.name)+'<span>'+esc(t('share'))+'</span></button>';
- return '<form id="uc-post" class="uc-composer"><h2>'+esc(t('newPost'))+'</h2><textarea name="body" maxlength="2000" rows="4" placeholder="'+esc(t('placeholder'))+'">'+esc(d.body)+'</textarea>'+
+ return '<form id="uc-post" class="uc-composer"><h2>'+esc(t('newPost'))+'</h2><textarea name="body" maxlength="2000" rows="4" placeholder="'+esc(t(d.kind==='intro'?'introPlaceholder':'placeholder'))+'">'+esc(d.body)+'</textarea>'+
  '<div class="uc-previews">'+d.photos.map((p,i)=>'<span class="uc-preview"><img src="'+esc(p.preview)+'" alt=""><button type="button" data-uc-remove-photo="'+i+'" aria-label="×">×</button></span>').join('')+'</div>'+
  '<div class="uc-composer-tools"><label class="uc-photo-btn">📷 '+esc(t('addPhotos'))+'<input type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" multiple hidden data-uc-files></label>'+
- '<label class="uc-check"><input type="checkbox" name="question"'+(d.kind==='question'?' checked':'')+'> '+esc(t('askQuestion'))+'</label></div>'+
+ '<label class="uc-post-type"><span>'+esc(t('postType'))+'</span><select name="post_type">'+[['post','normalPost'],['question','question'],['intro','introduction']].map(([k,label])=>'<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+esc(t(label))+'</option>').join('')+'</select></label></div>'+
  '<p class="uc-hint">'+esc(t('photosHint'))+'</p>'+(state.error?'<p class="uc-error" role="alert">'+esc(state.error)+'</p>':'')+
  '<div class="uc-composer-actions"><button type="button" class="button secondary" data-uc-cancel>'+esc(t('cancel'))+'</button><button type="submit" class="button"'+(state.busy?' disabled':'')+'>'+esc(state.busy?t('posting'):t('publish'))+'</button></div></form>';
 }
@@ -282,7 +298,7 @@ function commentView(c,postId){
 }
 function postView(p){
   const n=p.comments.length;
- return '<article class="uc-post" data-post="'+esc(p.id)+'"><header class="uc-post-head">'+avatar(p.author.name)+'<div><strong>'+esc(p.author.name)+'</strong> <span class="uc-num">#'+String(p.author.participant_number).padStart(4,'0')+'</span><div class="uc-meta"><time>'+esc(when(p.created_at))+'</time>'+(p.kind==='question'?'<span class="uc-tag">❓ '+esc(t('question'))+'</span>':'')+'</div></div></header>'+
+ return '<article class="uc-post" data-post="'+esc(p.id)+'"><header class="uc-post-head">'+avatar(p.author.name)+'<div><strong>'+esc(p.author.name)+'</strong> <span class="uc-num">#'+String(p.author.participant_number).padStart(4,'0')+'</span><div class="uc-meta"><time>'+esc(when(p.created_at))+'</time>'+(p.kind==='question'?'<span class="uc-tag">❓ '+esc(t('question'))+'</span>':p.kind==='intro'?'<span class="uc-tag uc-tag-intro">👋 '+esc(t('introBadge'))+'</span>':'')+'</div></div></header>'+
  (p.body.trim()?'<p class="uc-text">'+nl(p.body)+'</p>':'')+
  (p.photos.length?'<div class="uc-photos uc-photos-'+p.photos.length+'">'+p.photos.map(ph=>'<a href="'+esc(ph.url)+'" target="_blank" rel="noopener"><img src="'+esc(ph.url)+'" alt="" loading="lazy"></a>').join('')+'</div>':'')+
  '<div class="uc-counts">'+'<span>'+(p.likes?'<button type="button" class="uc-likers-btn" data-uc-likers="'+esc(p.id)+'" aria-haspopup="dialog" aria-label="'+esc(t('showLikers')+' ('+p.likes+')')+'">♥ '+p.likes+'</button>':'')+'</span><span>'+(n?n+' '+esc(t('comments')):'')+'</span></div>'+
@@ -299,7 +315,7 @@ function feedView(){
  const posts=(state.feed?.posts||[]).filter(p=>state.filter==='all'||p.kind==='question');
  return '<div class="shell uc"><div class="uc-head"><div><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p><p class="uc-members small"><span aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p></div>'+
  '<div class="uc-me"><span>'+esc(t('welcome'))+' <strong>'+esc(me.name||'')+'</strong></span><button type="button" class="uc-link" data-uc-logout>'+esc(t('logout'))+'</button></div></div>'+
- '<div class="uc-layout"><div class="uc-main">'+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
+ '<div class="uc-layout"><div class="uc-main">'+introPrompt()+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
  '<div class="uc-filters" role="tablist"><button type="button" role="tab" aria-selected="'+(state.filter==='all')+'" data-uc-filter="all">'+esc(t('all'))+'</button><button type="button" role="tab" aria-selected="'+(state.filter==='question')+'" data-uc-filter="question">'+esc(t('questions'))+'</button></div>'+
  (posts.length?posts.map(postView).join(''):'<p class="uc-empty">'+esc(t('empty'))+'</p>')+'</div>'+
  '<aside class="uc-side"><p>'+esc(t('rules'))+'</p><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></aside></div></div>';
@@ -420,7 +436,7 @@ document.addEventListener('submit',async e=>{
  }
  if(f.id==='uc-post'){
   e.preventDefault();if(state.busy)return;
-  const d=state.draft;d.body=f.body.value;d.kind=f.question.checked?'question':'post';
+  const d=state.draft;d.body=f.body.value;d.kind=composerKind(f);
   if(!d.body.trim()&&!d.photos.length)return;
   state.busy=true;state.error='';paint();
   try{
@@ -439,11 +455,19 @@ document.addEventListener('submit',async e=>{
 });
 
 document.addEventListener('click',async e=>{
- const el=e.target.closest?.('[data-uc-directory],[data-uc-back],[data-uc-compose],[data-uc-cancel],[data-uc-logout],[data-uc-like],[data-uc-comments],[data-uc-report],[data-uc-report-comment],[data-uc-delete],[data-uc-delete-comment],[data-uc-filter],[data-uc-remove-photo],[data-uc-reload]');
+ const el=e.target.closest?.('[data-uc-directory],[data-uc-back],[data-uc-compose],[data-uc-cancel],[data-uc-logout],[data-uc-like],[data-uc-comments],[data-uc-report],[data-uc-report-comment],[data-uc-delete],[data-uc-delete-comment],[data-uc-filter],[data-uc-remove-photo],[data-uc-reload],[data-uc-intro],[data-uc-intro-later]');
  if(!el)return;
  e.preventDefault();
  if(el.hasAttribute('data-uc-directory')){showDirectory();return;}
  if(el.hasAttribute('data-uc-back')){directoryMode=false;paint();window.scrollTo(0,0);return;}
+ if(el.hasAttribute('data-uc-intro')){state.draft.kind='intro';state.composing=true;state.error='';paint();document.querySelector('#uc-post textarea')?.focus();return;}
+ if(el.hasAttribute('data-uc-intro-later')){
+  if(state.introBusy)return;
+  const current=token;state.introBusy=true;state.introError='';el.disabled=true;
+  try{await call('dismiss_intro');if(token===current&&state.feed)state.feed.show_intro_prompt=false;}
+  catch(err){if(token===current)state.introError=message(err);}
+  state.introBusy=false;if(token!==current)state.introError='';paint();return;
+ }
  if(el.hasAttribute('data-uc-compose')){state.composing=true;paint();document.querySelector('#uc-post textarea')?.focus();return;}
  if(el.hasAttribute('data-uc-cancel')){state.composing=false;state.draft={body:'',kind:'post',photos:[]};state.error='';paint();return;}
  if(el.hasAttribute('data-uc-logout')){logout();return;}
@@ -469,9 +493,9 @@ document.addEventListener('click',async e=>{
 document.addEventListener('change',async e=>{
  const input=e.target;
  if(input.matches?.('#uc-post textarea'))return;
- if(input.matches?.('#uc-post input[name=question]')){state.draft.kind=input.checked?'question':'post';return;}
+ if(input.matches?.('#uc-post select[name=post_type]')){const form=document.getElementById('uc-post');state.draft.kind=composerKind(form);form.body.placeholder=t(state.draft.kind==='intro'?'introPlaceholder':'placeholder');return;}
  if(!input.matches?.('[data-uc-files]'))return;
- const form=document.getElementById('uc-post');if(form){state.draft.body=form.body.value;state.draft.kind=form.question.checked?'question':'post';}
+ const form=document.getElementById('uc-post');if(form){state.draft.body=form.body.value;state.draft.kind=composerKind(form);}
  const files=[...input.files];state.error='';
  for(const file of files){
   if(state.draft.photos.length>=4){state.error=t('maxPhotos');break;}
