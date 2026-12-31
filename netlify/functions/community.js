@@ -201,6 +201,25 @@ async function like(me, data) {
   return { ok: true, post_id: id, liked: data.liked, likes: rows.length };
 }
 
+async function likers(data) {
+  const id = uuid(data.post_id);
+  await visiblePost(id);
+  const likes = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await db('community_likes?select=participant_number&post_id=eq.' + id + '&order=created_at.desc,participant_number.asc&limit=1000&offset=' + offset);
+    likes.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  const numbers = likes.map(l => Number(l.participant_number)).filter(n => Number.isInteger(n) && n > 0);
+  const names = new Map();
+  for (let i = 0; i < numbers.length; i += 100) {
+    const chunk = numbers.slice(i, i + 100);
+    const rows = await db('registrations?select=participant_number,name&participant_number=in.' + inList(chunk));
+    for (const row of rows) names.set(Number(row.participant_number), cleanName(row.name));
+  }
+  return { ok: true, post_id: id, likers: numbers.map(n => ({ name: names.get(n) || cleanName(''), participant_number: n })) };
+}
+
 async function comment(me, data) {
   if (await recentCount('community_comments', me.number, 10) >= 20) fail(429, 'rate_limited');
   const id = uuid(data.post_id);
@@ -332,6 +351,7 @@ exports.handler = async event => {
     if (action === 'upload') return reply(200, await uploadPhoto(event, me));
     if (action === 'post') return reply(200, await createPost(me, data));
     if (action === 'like') return reply(200, await like(me, data));
+    if (action === 'likers') return reply(200, await likers(data));
     if (action === 'comment') return reply(200, await comment(me, data));
     if (action === 'report') return reply(200, await report(me, data));
     if (action === 'delete') return reply(200, await remove(me, data));

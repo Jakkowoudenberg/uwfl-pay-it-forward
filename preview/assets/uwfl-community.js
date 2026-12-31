@@ -30,6 +30,10 @@ const C={
  cancel:['Annuleren','Cancel','Abbrechen','Annuler','Cancelar','Annulla','Cancelar','Anuluj'],
  posting:['Bezig met plaatsen…','Posting…','Wird veröffentlicht…','Publication…','Publicando…','Pubblicazione…','A publicar…','Publikowanie…'],
  like:['Leuk','Like','Gefällt mir','J’aime','Me gusta','Mi piace','Gosto','Lubię to'],
+ likedBy:['Wie vonden dit leuk','Liked by','Wem das gefällt','Personnes qui aiment','A quién le gusta','A chi piace','Quem gostou','Komu się podoba'],
+ showLikers:['Bekijk wie dit leuk vonden','See who liked this','Anzeigen, wem das gefällt','Voir qui aime','Ver a quién le gusta','Vedi a chi piace','Ver quem gostou','Zobacz, komu się podoba'],
+ noLikes:['Nog geen likes.','No likes yet.','Noch keine Likes.','Pas encore de mentions J’aime.','Aún no hay me gusta.','Ancora nessun mi piace.','Ainda sem gostos.','Brak polubień.'],
+ closeLikers:['Sluiten','Close','Schließen','Fermer','Cerrar','Chiudi','Fechar','Zamknij'],
  comment:['Reageren','Comment','Kommentieren','Commenter','Comentar','Commenta','Comentar','Skomentuj'],
  comments:['reacties','comments','Kommentare','commentaires','comentarios','commenti','comentários','komentarze'],
  commentPlaceholder:['Schrijf een reactie…','Write a comment…','Schreibe einen Kommentar…','Écrivez un commentaire…','Escribe un comentario…','Scrivi un commento…','Escreva um comentário…','Napisz komentarz…'],
@@ -84,7 +88,7 @@ async function loadFeed(){
  catch(err){if(!token){state.status='guest';state.error=message(err);}else{state.status='error';state.error=message(err);}}
  paint();
 }
-function logout(repaint=true){token='';try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
+function logout(repaint=true){closeLikers();token='';try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
 
 function when(iso){try{return new Intl.DateTimeFormat(lang(),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));}catch{return '';}}
 function initials(name){return esc(String(name||'U').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());}
@@ -120,7 +124,7 @@ function postView(p){
  return '<article class="uc-post" data-post="'+esc(p.id)+'"><header class="uc-post-head">'+avatar(p.author.name)+'<div><strong>'+esc(p.author.name)+'</strong> <span class="uc-num">#'+String(p.author.participant_number).padStart(4,'0')+'</span><div class="uc-meta"><time>'+esc(when(p.created_at))+'</time>'+(p.kind==='question'?'<span class="uc-tag">❓ '+esc(t('question'))+'</span>':'')+'</div></div></header>'+
  (p.body.trim()?'<p class="uc-text">'+nl(p.body)+'</p>':'')+
  (p.photos.length?'<div class="uc-photos uc-photos-'+p.photos.length+'">'+p.photos.map(ph=>'<a href="'+esc(ph.url)+'" target="_blank" rel="noopener"><img src="'+esc(ph.url)+'" alt="" loading="lazy"></a>').join('')+'</div>':'')+
- '<div class="uc-counts">'+'<span>'+(p.likes?'♥ '+p.likes:'')+'</span><span>'+(n?n+' '+esc(t('comments')):'')+'</span></div>'+
+ '<div class="uc-counts">'+'<span>'+(p.likes?'<button type="button" class="uc-likers-btn" data-uc-likers="'+esc(p.id)+'" aria-haspopup="dialog" aria-label="'+esc(t('showLikers')+' ('+p.likes+')')+'">♥ '+p.likes+'</button>':'')+'</span><span>'+(n?n+' '+esc(t('comments')):'')+'</span></div>'+
  '<div class="uc-actions"><button type="button" class="uc-action'+(p.liked?' is-liked':'')+'" data-uc-like="'+esc(p.id)+'" aria-pressed="'+p.liked+'">'+heart+'<span>'+esc(t('like'))+(p.likes?' · '+p.likes:'')+'</span></button>'+
  '<button type="button" class="uc-action" data-uc-comments="'+esc(p.id)+'">💬 <span>'+esc(t('comment'))+'</span></button>'+
  (p.mine?'<button type="button" class="uc-action" data-uc-delete="'+esc(p.id)+'">'+esc(t('remove'))+'</button>':'<button type="button" class="uc-action" data-uc-report="'+esc(p.id)+'">'+esc(t('report'))+'</button>')+'</div>'+
@@ -262,6 +266,38 @@ function sync(){
   paint();
  }else if(lastLang!==lang())paint();
 }
+let likersDialog=null,likersRequest=0;
+function closeLikers(){
+ likersRequest++;
+ if(likersDialog){const d=likersDialog;likersDialog=null;if(d.open)d.close();d.remove();}
+}
+async function showLikers(id){
+ closeLikers();
+ const request=likersRequest,trigger=document.activeElement;
+ const d=document.createElement('dialog');
+ d.className='uc-likers';d.setAttribute('aria-labelledby','uc-likers-title');
+ d.innerHTML='<div class="uc-likers-head"><h2 id="uc-likers-title">'+esc(t('likedBy'))+'</h2><button type="button" class="uc-likers-close" aria-label="'+esc(t('closeLikers'))+'">×</button></div><div class="uc-likers-body"><p role="status">'+esc(t('loading'))+'</p></div>';
+ document.body.appendChild(d);likersDialog=d;
+ d.addEventListener('close',()=>{d.remove();if(likersDialog===d){likersDialog=null;likersRequest++;}});
+ d.addEventListener('click',e=>{if(e.target===d||e.target.closest('.uc-likers-close'))closeLikers();});
+ d.showModal();
+ try{
+  const out=await call('likers',{post_id:id});
+  if(request!==likersRequest||!token)return;
+  const list=out.likers||[];
+  d.querySelector('.uc-likers-body').innerHTML=list.length?'<ul class="uc-likers-list">'+list.map(l=>'<li>'+avatar(l.name)+'<span><strong>'+esc(l.name)+'</strong> <span class="uc-num">#'+esc(String(l.participant_number).padStart(4,'0'))+'</span></span></li>').join('')+'</ul>':'<p>'+esc(t('noLikes'))+'</p>';
+ }catch(err){
+  if(!token){closeLikers();state.error=message(err);paint();return;}
+  if(request!==likersRequest)return;
+  d.querySelector('.uc-likers-body').innerHTML='<p role="alert">'+esc(message(err))+'</p>';
+ }
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('[data-uc-likers]');if(!b)return;
+ e.preventDefault();showLikers(b.dataset.ucLikers);
+});
+window.addEventListener('hashchange',()=>{if(likersDialog)closeLikers();});
+
 const mainEl=document.getElementById('main');
 if(mainEl)new MutationObserver(()=>{if(!rendering)sync();}).observe(mainEl,{childList:true});
 window.addEventListener('hashchange',()=>{directoryMode=false;setTimeout(sync,0);});
