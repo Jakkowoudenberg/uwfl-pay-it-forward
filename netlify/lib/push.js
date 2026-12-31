@@ -74,7 +74,7 @@ async function dispatch(job) {
   let body = excerpt(post.body);
   if (job.kind === 'comment') {
     const author = Number(post.participant_number);
-    if (!job.comment_author || Number(job.comment_author) === author) return;
+    if ((job.comment_author !== 0 && !job.comment_author) || Number(job.comment_author) === author) return;
     if (!approved.has(author)) return;
     recipients = [author];
     title = (job.comment_author_name || 'UWFL') + ' commented on your post';
@@ -125,10 +125,12 @@ async function dispatch(job) {
 }
 
 async function queue(job, event) {
-  if (!configured()) return;
+  const webhook = require('./floorum-webhook');
+  const sendWebhook = job.webhook === true && webhook.configured();
+  if (!configured() && !sendWebhook) return;
   const host = event && (event.headers?.['x-forwarded-host'] || event.headers?.host);
   const base = host ? ('https://' + host) : (process.env.URL || 'https://unitedwoodfloorlayers.com');
-  const token = internalToken();
+  const token = internalToken() || (sendWebhook ? webhook.dispatchToken() : '');
   try {
     await fetch(base.replace(/\/$/, '') + '/.netlify/functions/community-push-background', {
       method: 'POST',

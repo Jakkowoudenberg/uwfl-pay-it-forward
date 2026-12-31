@@ -1,0 +1,71 @@
+'use strict';
+const crypto = require('node:crypto');
+const core = require('./core');
+
+function configured() {
+  return !!(process.env.FLOORUM_WEBHOOK_URL && process.env.FLOORUM_WEBHOOK_SECRET);
+}
+function dispatchToken() {
+  const secret = process.env.FLOORUM_WEBHOOK_SECRET || '';
+  return secret ? crypto.createHmac('sha256', secret).update('uwfl-floorum-webhook-dispatch-v1').digest('hex') : '';
+}
+// Never forward email addresses, including those a member wrote inside a post or comment.
+function redact(value) {
+  return String(value ?? '').replace(/[^\s<>()\[\]{},;:"']+@[^\s<>()\[\]{},;:"']+/gu, '[email removed]');
+}
+function clip(value, max) {
+  const text = redact(value);
+  if (text.length <= max) return text;
+  let out = text.slice(0, max);
+  if (/[\uD800-\uDBFF]$/.test(out)) out = out.slice(0, -1);
+  return out;
+}
+
+async function deliver(job) {
+  if (!configured() || !job || !job.post_id) return;
+  if (job.kind !== 'post' && job.kind !== 'comment') return;
+  const posts = await core.db('community_posts?id=eq.' + encodeURIComponent(job.post_id) +
+    '&select=id,participant_number,author_name,kind,body,hidden,official,created_at');
+  const post = posts[0];
+  if (!post || post.hidden) return;
+  let source = post;
+  let commentId = null;
+  if (job.kind === 'comment') {
+    if (!job.comment_id) return;
+    const comments = await core.db('community_comments?id=eq.' + encodeURIComponent(job.comment_id) +
+      '&post_id=eq.' + encodeURIComponent(post.id) +
+      '&select=id,participant_number,author_name,body,hidden,official,created_at');
+    source = comments[0];
+    if (!source || source.hidden) return;
+    commentId = source.id;
+  }
+  if (source.official || !(Number(source.participant_number) > 0)) return;
+
+  const url = new URL(process.env.FLOORUM_WEBHOOK_URL);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:')) throw new Error('invalid_webhook_url');
+
+  const payload = {
+    event: commentId ? 'comment.created' : 'post.created',
+    post_id: post.id,
+    comment_id: commentId,
+    kind: post.kind || 'post',
+    author_name: clip(source.author_name, 80),
+    participant_number: Number(source.participant_number),
+    text: clip(source.body, 1500),
+    post_text_excerpt: clip(post.body, 300),
+    created_at: source.created_at
+  };
+  const raw = JSON.stringify(payload);
+  const signature = crypto.createHmac('sha256', process.env.FLOORUM_WEBHOOK_SECRET).update(raw, 'utf8').digest('hex');
+  const response = await fetch(url, {
+    method: 'POST',
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json', 'X-Floorum-Signature': signature },
+    body: raw,
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!response.ok) console.error('floorum_webhook_failed', response.status);
+}
+
+module.exports = { configured, dispatchToken, deliver };
