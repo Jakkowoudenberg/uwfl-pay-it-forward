@@ -84,3 +84,7 @@ dialog.uc-likers h2{margin:0;padding:0;font-size:20px;line-height:1.3}
 .uc-likers-close{flex:0 0 auto;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:#fff;font-size:24px;line-height:1}
 .uc-likers-list{list-style:none;margin:0;padding:0}
 .uc-likers-list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.uc-install-title{font-size:24px;line-height:1.25;margin:18px 0 12px}
+.uc-install-button{justify-content:center;width:100%;flex:none;margin-bottom:16px}
+.uc-install-steps{padding-left:24px;margin:16px 0}
+.uc-install-steps li{padding-left:4px;margin-bottom:10px}

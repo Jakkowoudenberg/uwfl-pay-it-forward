@@ -12,7 +12,7 @@ async function db(path, options = {}) {
   catch (error) { if (error instanceof SyntaxError && options.method && options.method !== 'GET') return []; throw error; }
 }
 
-const SESSION_HOURS = 24 * 14;
+const SESSION_HOURS = 24 * 90;
 const MAX_POST = 2000, MAX_COMMENT = 1000, MAX_REASON = 500, MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
 const BUCKET = 'community-photos';

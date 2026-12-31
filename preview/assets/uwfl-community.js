@@ -55,7 +55,15 @@ const C={
  all:['Alles','All','Alle','Tout','Todo','Tutto','Tudo','Wszystko'],
  questions:['Vragen','Questions','Fragen','Questions','Preguntas','Domande','Perguntas','Pytania'],
  you:['jij','you','du','vous','tú','tu','você','Ty'],
- rules:['Wees vriendelijk en respectvol. Berichten zijn direct zichtbaar; het UWFL-team kan berichten verbergen.','Be kind and respectful. Posts appear immediately; the UWFL team can hide posts.','Sei freundlich und respektvoll. Beiträge sind sofort sichtbar; das UWFL-Team kann Beiträge ausblenden.','Soyez aimable et respectueux. Les messages sont visibles immédiatement ; l’équipe UWFL peut les masquer.','Sé amable y respetuoso. Las publicaciones aparecen al momento; el equipo de UWFL puede ocultarlas.','Sii gentile e rispettoso. I post sono visibili subito; il team UWFL può nasconderli.','Seja gentil e respeitoso. As publicações aparecem de imediato; a equipa UWFL pode ocultá-las.','Bądź miły i pełen szacunku. Posty są widoczne od razu; zespół UWFL może je ukryć.']
+ rules:['Wees vriendelijk en respectvol. Berichten zijn direct zichtbaar; het UWFL-team kan berichten verbergen.','Be kind and respectful. Posts appear immediately; the UWFL team can hide posts.','Sei freundlich und respektvoll. Beiträge sind sofort sichtbar; das UWFL-Team kann Beiträge ausblenden.','Soyez aimable et respectueux. Les messages sont visibles immédiatement ; l’équipe UWFL peut les masquer.','Sé amable y respetuoso. Las publicaciones aparecen al momento; el equipo de UWFL puede ocultarlas.','Sii gentile e rispettoso. I post sono visibili subito; il team UWFL può nasconderli.','Seja gentil e respeitoso. As publicações aparecem de imediato; a equipa UWFL pode ocultá-las.','Bądź miły i pełen szacunku. Posty są widoczne od razu; zespół UWFL może je ukryć.'],
+ installTitle:["Installeer de UWFL-app om deel te nemen aan de community", "Install the UWFL app to join the community", "Installiere die UWFL-App, um der Community beizutreten", "Installez l’application UWFL pour rejoindre la communauté", "Instala la app de UWFL para unirte a la comunidad", "Installa l’app UWFL per unirti alla community", "Instale a app UWFL para participar na comunidade", "Zainstaluj aplikację UWFL, aby dołączyć do społeczności"],
+ installIntro:["UWFL Community is beschikbaar in de geïnstalleerde app. Het installeren is gratis en je hebt geen appstore nodig. Open daarna UWFL via het icoon op je beginscherm en tik op Deelnemers.", "UWFL Community is available in the installed app. Installing is free and you don’t need an app store. Then open UWFL from the icon on your home screen and tap Community.", "UWFL Community ist in der installierten App verfügbar. Die Installation ist kostenlos und du brauchst keinen App-Store. Öffne danach UWFL über das Symbol auf deinem Startbildschirm und tippe auf Teilnehmende.", "UWFL Community est disponible dans l’application installée. L’installation est gratuite et ne nécessite pas de boutique d’applications. Ouvrez ensuite UWFL depuis l’icône de votre écran d’accueil et touchez Participants.", "UWFL Community está disponible en la app instalada. La instalación es gratuita y no necesitas una tienda de aplicaciones. Después, abre UWFL desde el icono de tu pantalla de inicio y toca Participantes.", "UWFL Community è disponibile nell’app installata. L’installazione è gratuita e non serve un app store. Poi apri UWFL dall’icona nella schermata Home e tocca Partecipanti.", "A UWFL Community está disponível na app instalada. A instalação é gratuita e não precisa de uma loja de aplicações. Depois, abra a UWFL através do ícone no ecrã principal e toque em Participantes.", "UWFL Community jest dostępna w zainstalowanej aplikacji. Instalacja jest bezpłatna i nie wymaga sklepu z aplikacjami. Następnie otwórz UWFL za pomocą ikony na ekranie głównym i dotknij Uczestnicy."],
+ installButton:["UWFL-app installeren", "Install UWFL app", "UWFL-App installieren", "Installer l’application UWFL", "Instalar la app UWFL", "Installa l’app UWFL", "Instalar a app UWFL", "Zainstaluj aplikację UWFL"],
+ installAndroid:["Open het menu (⋮) van Chrome.|Kies ‘App installeren’ of ‘Toevoegen aan startscherm’.|Open UWFL via het nieuwe icoon.", "Open Chrome’s menu (⋮).|Choose ‘Install app’ or ‘Add to Home screen’.|Open UWFL from the new icon.", "Öffne das Chrome-Menü (⋮).|Wähle ‚App installieren‘ oder ‚Zum Startbildschirm hinzufügen‘.|Öffne UWFL über das neue Symbol.", "Ouvrez le menu de Chrome (⋮).|Choisissez « Installer l’application » ou « Ajouter à l’écran d’accueil ».|Ouvrez UWFL depuis la nouvelle icône.", "Abre el menú de Chrome (⋮).|Elige «Instalar aplicación» o «Añadir a la pantalla de inicio».|Abre UWFL desde el nuevo icono.", "Apri il menu di Chrome (⋮).|Scegli «Installa app» o «Aggiungi a schermata Home».|Apri UWFL dalla nuova icona.", "Abra o menu do Chrome (⋮).|Escolha «Instalar aplicação» ou «Adicionar ao ecrã principal».|Abra a UWFL através do novo ícone.", "Otwórz menu Chrome (⋮).|Wybierz „Zainstaluj aplikację” lub „Dodaj do ekranu głównego”.|Otwórz UWFL za pomocą nowej ikony."],
+ installIos:["Open deze pagina in Safari en tik op Deel.|Kies ‘Zet op beginscherm’.|Laat ‘Open als webapp’ aan als je deze optie ziet en tik op ‘Voeg toe’.", "Open this page in Safari and tap Share.|Choose ‘Add to Home Screen’.|Keep ‘Open as Web App’ enabled if shown, then tap ‘Add’.", "Öffne diese Seite in Safari und tippe auf Teilen.|Wähle ‚Zum Home-Bildschirm‘.|Lass ‚Als Web-App öffnen‘ aktiviert, falls diese Option erscheint, und tippe auf ‚Hinzufügen‘.", "Ouvrez cette page dans Safari et touchez Partager.|Choisissez « Sur l’écran d’accueil ».|Laissez « Ouvrir comme app web » activé si cette option apparaît, puis touchez « Ajouter ».", "Abre esta página en Safari y toca Compartir.|Elige «Añadir a pantalla de inicio».|Mantén activado «Abrir como app web» si aparece esa opción y toca «Añadir».", "Apri questa pagina in Safari e tocca Condividi.|Scegli «Aggiungi alla schermata Home».|Lascia attivo «Apri come app web» se vedi questa opzione, poi tocca «Aggiungi».", "Abra esta página no Safari e toque em Partilhar.|Escolha «Adicionar ao ecrã principal».|Mantenha «Abrir como app web» ativado se esta opção aparecer e toque em «Adicionar».", "Otwórz tę stronę w Safari i dotknij Udostępnij.|Wybierz „Do ekranu początkowego”.|Pozostaw włączoną opcję „Otwórz jako aplikację webową”, jeśli się pojawi, i dotknij „Dodaj”."],
+ installDesktop:["Gebruik het installatie-icoon in de adresbalk of open het menu van je browser.|Kies ‘App installeren’ en bevestig.|Je kunt ook deze pagina op je telefoon openen om de app daar te installeren.", "Use the install icon in the address bar or open your browser’s menu.|Choose ‘Install app’ and confirm.|You can also open this page on your phone to install the app there.", "Nutze das Installationssymbol in der Adressleiste oder öffne das Browsermenü.|Wähle ‚App installieren‘ und bestätige.|Du kannst diese Seite auch auf deinem Handy öffnen, um die App dort zu installieren.", "Utilisez l’icône d’installation dans la barre d’adresse ou ouvrez le menu du navigateur.|Choisissez « Installer l’application » et confirmez.|Vous pouvez aussi ouvrir cette page sur votre téléphone pour y installer l’application.", "Usa el icono de instalación de la barra de direcciones o abre el menú del navegador.|Elige «Instalar aplicación» y confirma.|También puedes abrir esta página en tu teléfono para instalar la app allí.", "Usa l’icona di installazione nella barra degli indirizzi o apri il menu del browser.|Scegli «Installa app» e conferma.|Puoi anche aprire questa pagina sul telefono per installare lì l’app.", "Use o ícone de instalação na barra de endereço ou abra o menu do navegador.|Escolha «Instalar aplicação» e confirme.|Também pode abrir esta página no telemóvel para instalar a app aí.", "Użyj ikony instalacji na pasku adresu lub otwórz menu przeglądarki.|Wybierz „Zainstaluj aplikację” i potwierdź.|Możesz też otworzyć tę stronę na telefonie, aby zainstalować tam aplikację."],
+ installDone:["De UWFL-app is geïnstalleerd. Open UWFL via het icoon op je beginscherm.", "The UWFL app is installed. Open UWFL from the icon on your home screen.", "Die UWFL-App ist installiert. Öffne UWFL über das Symbol auf deinem Startbildschirm.", "L’application UWFL est installée. Ouvrez UWFL depuis l’icône de votre écran d’accueil.", "La app UWFL está instalada. Abre UWFL desde el icono de tu pantalla de inicio.", "L’app UWFL è installata. Apri UWFL dall’icona nella schermata Home.", "A app UWFL está instalada. Abra a UWFL através do ícone no ecrã principal.", "Aplikacja UWFL jest zainstalowana. Otwórz UWFL za pomocą ikony na ekranie głównym."],
+ installHint:["Zie je de optie niet, of heb je deze pagina in Instagram of Facebook geopend? Open de pagina dan eerst in Chrome (Android) of Safari (iPhone).", "Don’t see the option, or opened this page inside Instagram or Facebook? First open the page in Chrome (Android) or Safari (iPhone).", "Du siehst die Option nicht oder hast diese Seite in Instagram oder Facebook geöffnet? Öffne die Seite zuerst in Chrome (Android) oder Safari (iPhone).", "Vous ne voyez pas l’option ou avez ouvert cette page dans Instagram ou Facebook ? Ouvrez d’abord la page dans Chrome (Android) ou Safari (iPhone).", "¿No ves la opción o abriste esta página dentro de Instagram o Facebook? Abre primero la página en Chrome (Android) o Safari (iPhone).", "Non vedi l’opzione o hai aperto questa pagina in Instagram o Facebook? Apri prima la pagina in Chrome (Android) o Safari (iPhone).", "Não vê a opção ou abriu esta página no Instagram ou Facebook? Abra primeiro a página no Chrome (Android) ou Safari (iPhone).", "Nie widzisz tej opcji lub strona została otwarta w Instagramie lub na Facebooku? Najpierw otwórz ją w Chrome (Android) lub Safari (iPhone)."],
 };
 const lang=()=>{const l=(document.documentElement.lang||'en').slice(0,2).toLowerCase();return LANGS.includes(l)?l:'en';};
 const t=k=>{const row=C[k]||[k,k];return row[LANGS.indexOf(lang())]||row[1];};
@@ -63,7 +71,34 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const nl=s=>esc(s).replace(/\n/g,'<br>');
 const heart='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13Z"/></svg>';
 
-let token='';try{token=sessionStorage.getItem(KEY)||'';}catch{}
+// UX gate only: access to community data is still decided by the server session.
+const displayModes=['standalone','window-controls-overlay'].map(m=>window.matchMedia?.('(display-mode: '+m+')'));
+function installedApp(){
+ if(navigator.standalone===true)return true;
+ if(displayModes.some(m=>m?.matches))return true;
+ try{
+  if(document.referrer.startsWith('android-app://'))sessionStorage.setItem('uwfl_android_app','1');
+  return sessionStorage.getItem('uwfl_android_app')==='1';
+ }catch{return document.referrer.startsWith('android-app://');}
+}
+function storedSession(){
+ try{
+  let value=localStorage.getItem(KEY)||'';
+  const legacy=sessionStorage.getItem(KEY)||'';
+  if(!value&&legacy){value=legacy;localStorage.setItem(KEY,value);}
+  sessionStorage.removeItem(KEY);
+  if(value){
+   try{
+    const part=value.split('.')[0].replace(/-/g,'+').replace(/_/g,'/');
+    const data=JSON.parse(atob(part));
+    if(!(data.exp>Date.now()/1000)){localStorage.removeItem(KEY);value='';}
+   }catch{localStorage.removeItem(KEY);value='';}
+  }
+  return value;
+ }catch{return '';}
+}
+let token='';try{token=storedSession();}catch{}
+let appMode=installedApp(),installPrompt=null,appInstalled=false;
 let state={status:token?'loading':'guest',feed:null,error:'',composing:false,draft:{body:'',kind:'post',photos:[]},filter:'all',openComments:new Set(),busy:false,notice:''};
 let directoryMode=false,directoryHTML='',rendering=false,lastLang='';
 
@@ -82,13 +117,14 @@ function message(err){const code=err&&(err.code||err.message);if(code==='rate_li
 function onCommunityTab(){const h=location.hash.slice(1);return h==='people'||h==='community';}
 
 async function loadFeed(){
+ if(!appMode){paint();return;}
  if(!token){state.status='guest';paint();return;}
  state.status=state.feed?'ready':'loading';paint();
  try{state.feed=await call('feed');state.status='ready';state.error='';}
  catch(err){if(!token){state.status='guest';state.error=message(err);}else{state.status='error';state.error=message(err);}}
  paint();
 }
-function logout(repaint=true){closeLikers();token='';try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
+function logout(repaint=true){closeLikers();token='';try{localStorage.removeItem(KEY);}catch{}try{sessionStorage.removeItem(KEY);}catch{}state.feed=null;state.status='guest';state.composing=false;if(repaint)paint();}
 
 function when(iso){try{return new Intl.DateTimeFormat(lang(),{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(iso));}catch{return '';}}
 function initials(name){return esc(String(name||'U').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase());}
@@ -144,11 +180,30 @@ function feedView(){
  '<aside class="uc-side"><p>'+esc(t('rules'))+'</p><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></aside></div></div>';
 }
 
+function installView(){
+ const ua=navigator.userAgent||'';
+ const ios=/iPad|iPhone|iPod/.test(ua)||(/Mac/.test(navigator.platform||'')&&navigator.maxTouchPoints>1);
+ const android=/Android/i.test(ua);
+ const steps=(key)=>'<ol class="uc-install-steps">'+t(key).split('|').map(x=>'<li>'+esc(x)+'</li>').join('')+'</ol>';
+ let content='';
+ if(appInstalled)content='<p class="uc-notice" role="status">'+esc(t('installDone'))+'</p>';
+ else{
+  if(installPrompt&&!ios)content+='<button type="button" class="button uc-install-button" data-uc-install>'+esc(t('installButton'))+'</button>';
+  if(ios)content+=steps('installIos');
+  else if(android)content+=steps('installAndroid');
+  else content+=steps('installDesktop');
+  content+='<p class="uc-hint">'+esc(t('installHint'))+'</p>';
+ }
+ return '<div class="shell uc"><section class="uc-gate uc-install" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1>'+
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+
+ '<h2 id="uc-title" class="uc-install-title">'+esc(t('installTitle'))+'</h2><p class="uc-lead">'+esc(t('installIntro'))+'</p>'+content+
+ '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';
+}
 function paint(){
  if(!onCommunityTab()||directoryMode)return;
  const main=document.getElementById('main');if(!main)return;
  rendering=true;
- main.innerHTML=state.status==='guest'?gate():feedView();
+ main.innerHTML=!appMode?installView():state.status==='guest'?gate():feedView();
  lastLang=lang();
  rendering=false;
 }
@@ -183,10 +238,10 @@ async function compress(file){
 document.addEventListener('submit',async e=>{
  const f=e.target;
  if(f.id==='uc-login'){
-  e.preventDefault();if(state.busy)return;
+  e.preventDefault();if(state.busy||!appMode)return;
   const number=f.number.value,email=f.email.value;
   state.busy=true;state.error='';
-  try{const out=await call('login',{participant_number:number,email},false);token=out.token;try{sessionStorage.setItem(KEY,token);}catch{}state.status='loading';state.busy=false;await loadFeed();return;}
+  try{const out=await call('login',{participant_number:number,email},false);token=out.token;try{localStorage.setItem(KEY,token);}catch{}state.status='loading';state.busy=false;await loadFeed();return;}
   catch(err){state.error=err.code==='rate_limited'?t('rateLimited'):t('loginFailed');}
   state.busy=false;paint();
   const loginForm=document.getElementById('uc-login');if(loginForm){loginForm.number.value=number;loginForm.email.value=email;}
@@ -297,6 +352,46 @@ document.addEventListener('click',e=>{
  e.preventDefault();showLikers(b.dataset.ucLikers);
 });
 window.addEventListener('hashchange',()=>{if(likersDialog)closeLikers();});
+
+function repaintInstall(){if(!appMode)paint();}
+function modeChanged(){
+ const next=installedApp();
+ if(next===appMode)return;
+ appMode=next;
+ if(!appMode){closeLikers();state.feed=null;state.composing=false;paint();return;}
+ token=storedSession();
+ if(token)loadFeed();else{state.status='guest';paint();}
+}
+for(const m of displayModes)m?.addEventListener?.('change',modeChanged);
+window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();installPrompt=event;repaintInstall();});
+window.addEventListener('uwfl:installpromptused',event=>{if(installPrompt&&(!event.detail||event.detail===installPrompt)){installPrompt=null;repaintInstall();}});
+window.addEventListener('appinstalled',()=>{installPrompt=null;appInstalled=true;repaintInstall();});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest?.('[data-uc-install]');if(!b)return;
+ e.preventDefault();
+ if(!installPrompt){repaintInstall();return;}
+ const prompt=installPrompt;installPrompt=null;
+ window.dispatchEvent(new CustomEvent('uwfl:installpromptused',{detail:prompt}));
+ try{
+  const result=await prompt.prompt();
+  const choice=result||await prompt.userChoice;
+  if(choice?.outcome==='accepted')appInstalled=true;
+ }catch{}
+ repaintInstall();
+});
+window.addEventListener('storage',e=>{
+ if(e.key!==KEY)return;
+ if(!e.newValue&&token)logout();
+ else if(e.newValue&&e.newValue!==token){
+  closeLikers();token=storedSession();state.feed=null;state.composing=false;state.draft={body:'',kind:'post',photos:[]};
+  if(token)loadFeed();else logout();
+ }
+});
+// The main app page does not load production.js, so app-tools does not register its worker here.
+window.addEventListener('load',()=>{
+ if(location.origin==='https://unitedwoodfloorlayers.com'&&'serviceWorker' in navigator)
+  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
+});
 
 const mainEl=document.getElementById('main');
 if(mainEl)new MutationObserver(()=>{if(!rendering)sync();}).observe(mainEl,{childList:true});

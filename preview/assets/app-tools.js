@@ -53,12 +53,13 @@ async function share(trigger){
 async function install(trigger){
  if(installed||installBusy)return;
  if(!installPrompt||!live()){showDialog('install',trigger);return;}
- const prompt=installPrompt;installPrompt=null;installBusy=true;refresh();
+ const prompt=installPrompt;installPrompt=null;installBusy=true;refresh();window.dispatchEvent(new CustomEvent('uwfl:installpromptused',{detail:prompt}));
  try{const result=await prompt.prompt();const choice=result||await prompt.userChoice;if(choice?.outcome==='accepted'&&!installed)announce(text(locale(trigger)).starting);}
  catch{showDialog('install',trigger);}
  finally{installBusy=false;refresh();}
 }
 window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();if(live()){installPrompt=event;refresh();}});
+window.addEventListener('uwfl:installpromptused',event=>{if(installPrompt&&event.detail===installPrompt){installPrompt=null;refresh();}});
 window.addEventListener('appinstalled',()=>{installed=true;installPrompt=null;refresh();announce(text(document.documentElement.lang).installed);});
 displayMode?.addEventListener?.('change',event=>{if(event.matches){installed=true;refresh();}});
 document.addEventListener('click',event=>{const button=event.target.closest('[data-app-tool]');if(!button||button.disabled)return;if(button.dataset.appTool==='share')share(button);else install(button);});
