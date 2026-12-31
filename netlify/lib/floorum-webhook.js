@@ -61,11 +61,12 @@ async function deliver(job) {
   const response = await fetch(url, {
     method: 'POST',
     redirect: 'error',
-    headers: { 'Content-Type': 'application/json', 'X-Floorum-Signature': signature },
+    headers: { 'Content-Type': 'application/json', 'X-Floorum-Signature': signature, 'X-Hub-Signature-256': 'sha256=' + signature },
     body: raw,
     signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) console.error('floorum_webhook_failed', response.status);
+  if (!response.ok) console.error('floorum_webhook_failed', response.status, payload.event, payload.post_id);
+  else console.log('floorum_webhook_sent', response.status, payload.event, payload.post_id);
 }
 
 module.exports = { configured, dispatchToken, deliver };
