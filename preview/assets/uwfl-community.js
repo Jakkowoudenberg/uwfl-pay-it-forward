@@ -476,7 +476,7 @@ function installView(){
   content+='<p class="uc-hint">'+esc(t('installHint'))+'</p>';
  }
  return '<div class="shell uc"><section class="uc-gate uc-install" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p>'+
- '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+(tabs||'')+aboutFloorum()+
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+aboutFloorum()+
  '<h2 id="uc-title" class="uc-install-title">'+esc(t('installTitle'))+'</h2><p class="uc-lead">'+esc(t('installIntro'))+'</p>'+content+
  '<p class="uc-directory-link"><a href="#participants">'+esc(t('directory'))+' ↗</a></p></section></div>';
 }
