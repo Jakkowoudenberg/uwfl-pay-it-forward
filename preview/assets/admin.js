@@ -3,6 +3,7 @@
 (()=>{
 'use strict';
 const LIVE=window.UWFL_LIVE===true;
+window.UWFL_ADMIN_AUTH=()=>({password,adminSession});
 window.UWFL_UI.adminDossiers=['Kunstwerkdossiers','Artwork dossiers','Kunstwerkdossiers','Dossiers des œuvres','Expedientes de obras','Dossier delle opere','Dossiês das obras','Dokumentacje dzieł'];
 window.UWFL_UI.adminMailUnknown=['Goedgekeurd. De verzendmail is nog niet verstuurd. Bekijk Mailstatus.','Approved. The delivery email has not been sent yet. Check Mail status.','Freigegeben. Die Versandmail wurde noch nicht gesendet. Prüfe den Mailstatus.','Approuvé. L’e-mail de livraison n’a pas encore été envoyé. Consultez le statut des e-mails.','Aprobada. El correo de entrega aún no se ha enviado. Consulta el estado del correo.','Approvata. L’e-mail di consegna non è ancora stata inviata. Controlla lo stato e-mail.','Aprovada. O e-mail de entrega ainda não foi enviado. Consulta o estado do correio.','Zatwierdzono. Wiadomość z instrukcjami nie została jeszcze wysłana. Sprawdź status poczty.'];
 for(const [i,code]of ['nl','en','de','fr','es','it','pt','pl'].entries())if(window.UWFL_LOCALE_OVERRIDES?.[code])window.UWFL_LOCALE_OVERRIDES[code].adminMailUnknown=window.UWFL_UI.adminMailUnknown[i];
@@ -19,7 +20,7 @@ const groups={
 const demo=new URLSearchParams(location.search).get('demo')==='1';
 if(LIVE&&!demo){groups.organisations.label='adminOrgMedia';groups.messages={label:'adminMessages',read:'admin-messages-pending',write:'message-archive'};groups.mail={label:'adminMailStatus',read:'admin-mail-status',readonly:true};}
 const locales=window.UWFL_LOCALES,main=document.getElementById('admin-main'),dialog=document.getElementById('admin-dialog');
-let lang='en',password='',authenticated=demo,busy=false,epoch=0,current='registrations',query='',message='',error='',rejectTarget=null;
+let lang='en',password='',adminSession='',staffRole='',authenticated=demo,busy=false,epoch=0,current='registrations',query='',message='',error='',rejectTarget=null;
 let queues={};
 const controllers=new Set();
 try{const saved=localStorage.getItem('uwfl_preview_lang'),detected=(navigator.language||'en').slice(0,2);lang=locales.includes(saved)?saved:(locales.includes(detected)?detected:'en');}catch{}
@@ -51,7 +52,8 @@ async function request(group,action='',id='',key=password){
  const timer=setTimeout(()=>controller.abort(),20000);
  try{
   const endpoint=action?`${groups[group].write}?id=${encodeURIComponent(id)}&action=${action}`:groups[group].read;
-  const response=await fetch(API+endpoint,{method:action?'POST':'GET',headers:{'X-Admin-Key':key},cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
+  const headers=adminSession&&key===password?{'X-Admin-Session':adminSession}:{'X-Admin-Key':key};
+  const response=await fetch(API+endpoint,{method:action?'POST':'GET',headers,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal});
   if(response.status===401){const e=new Error('Unauthorized');e.unauthorized=true;throw e;}
   const data=await response.json();
   if(!response.ok){const error=new Error('Request failed');error.code=data?.error;throw error;}
@@ -61,7 +63,7 @@ async function request(group,action='',id='',key=password){
  }finally{clearTimeout(timer);controllers.delete(controller);}
 }
 function endSession(reason=''){
- epoch++;password='';authenticated=false;busy=false;query='';message='';error=reason;rejectTarget=null;
+ epoch++;password='';adminSession='';staffRole='';authenticated=false;busy=false;if(reason!=='keep'){try{sessionStorage.removeItem('uwfl_admin_session');}catch{}}query='';message='';error=reason;rejectTarget=null;
  for(const controller of controllers)controller.abort();controllers.clear();resetQueues();
  if(dialog.open)dialog.close();dialog.innerHTML='';render();
 }
@@ -71,12 +73,18 @@ function header(){
 }
 function render(){
  header();
+ const staffRoot=document.getElementById('staff-root');
+ if(staffRoot&&!authenticated)staffRoot.innerHTML='';
+ if(authenticated&&staffRole==='helper'){main.hidden=true;window.UWFL_STAFF?.showHelper();return;}
+ main.hidden=false;
+ if(authenticated&&staffRole==='helper'){window.UWFL_STAFF?.showHelper();return;}
  if(!authenticated){
-  main.innerHTML=`<div class="admin-shell"><section class="admin-login"><h1>${t('adminTitle')}</h1><p>${t('adminLoginIntro')}</p><form id="admin-login-form"><div class="field"><label for="admin-password">${t('adminPassword')}</label><input id="admin-password" type="password" autocomplete="current-password" required ${busy?'disabled':''} aria-describedby="admin-login-error"></div><div id="admin-login-error" class="admin-error" role="alert" ${error?'':'hidden'}>${error?t(error):''}</div><button class="button" type="submit" ${busy?'disabled':''}>${t(busy?'adminWorking':'adminLogin')}</button></form><a class="admin-demo-link" href="admin.html?demo=1">${t('adminDemoLink')}</a></section><a class="admin-back" href="./#home">← ${t('adminBack')}</a></div>`;
+  main.innerHTML=`<div class="admin-shell"><section class="admin-login"><h1>${t('adminTitle')}</h1><p>${t('adminLoginIntro')}</p><form id="admin-login-form"><div class="field"><label for="admin-email">E-mail (helper of owner-account)</label><input id="admin-email" type="email" autocomplete="username" ${busy?'disabled':''}></div><div class="field"><label for="admin-password">${t('adminPassword')}</label><input id="admin-password" type="password" autocomplete="current-password" required ${busy?'disabled':''} aria-describedby="admin-login-error"></div><div id="admin-login-error" class="admin-error" role="alert" ${error?'':'hidden'}>${error?t(error):''}</div><button class="button" type="submit" ${busy?'disabled':''}>${t(busy?'adminWorking':'adminLogin')}</button></form><a class="admin-demo-link" href="admin.html?demo=1">${t('adminDemoLink')}</a></section><a class="admin-back" href="./#home">← ${t('adminBack')}</a></div>`;
   return;
  }
  main.innerHTML=`<div class="admin-shell"><div class="admin-top"><div><span class="admin-badge">${t(demo?'adminDemo':'adminCurrentApp')}</span><h1>${t('adminTitle')}</h1><p>${t('adminIntro')}</p></div><button type="button" class="button outline" data-admin="refresh" ${busy?'disabled':''}>${t('adminRefresh')}</button></div><aside class="admin-note ${demo?'demo':''}">${t(demo?'adminDemoNote':'adminLiveNote')}${demo?` <a class="admin-demo-link" href="admin.html">${t('adminLiveLink')}</a>`:''}</aside><div class="admin-message" role="status" ${message||busy?'':'hidden'}>${busy?t('adminWorking'):(message?t(message):'')}</div><div class="admin-error" role="alert" ${error?'':'hidden'}>${error?t(error):''}</div><nav class="admin-tabs" aria-label="${t('adminTitle')}">${Object.entries(groups).map(([g,config])=>`<button type="button" class="admin-tab" data-group="${g}" aria-pressed="${current===g}" ${busy?'disabled':''}><span>${t(config.label)}</span><strong>${queues[g].state==='ready'?queues[g].rows.length:'—'}</strong></button>`).join('')}</nav><section aria-labelledby="admin-list-heading" aria-busy="${busy}"><div class="admin-list-top"><h2 id="admin-list-heading">${t(groups[current].label)}</h2><div class="field"><label for="admin-search">${t('adminSearch')}</label><input type="search" id="admin-search" value="${esc(query)}" ${busy?'disabled':''}></div></div><div id="admin-list"></div></section><a class="admin-back" href="./#home">← ${t('adminBack')}</a></div>`;
  renderList();
+ if(authenticated&&staffRole!=='helper')window.UWFL_STAFF?.showOwner();
 }
 function field(label,value){return value===undefined||value===null||String(value).trim()===''?'':`<dt>${t(label)}</dt><dd>${esc(value)}</dd>`;}
 function section(label,value){return typeof value==='string'&&value.trim()?`<section class="panel-story-section"><h3>${t(label)}</h3><p>${esc(value)}</p></section>`:'';}
@@ -129,11 +137,22 @@ async function refresh(){
 async function signIn(event){
  event.preventDefault();if(busy)return;
  const input=document.getElementById('admin-password');let candidate=input.value;if(!candidate)return;
+ const email=(document.getElementById('admin-email')?.value||'').trim();
  input.value='';busy=true;error='';const session=++epoch;render();
  try{
-  const rows=await request('registrations','','',candidate);
+  if(email){
+   const response=await fetch(API+'admin-staff',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email,password:candidate})});
+   const out=await response.json().catch(()=>({}));
+   if(session!==epoch)return;
+   if(!response.ok||!out.token){const e=new Error('Unauthorized');e.unauthorized=true;throw e;}
+   adminSession=out.token;staffRole=out.role;candidate='';
+   try{sessionStorage.setItem('uwfl_admin_session',adminSession);}catch{}
+   if(staffRole==='helper'){authenticated=true;render();window.UWFL_STAFF?.showHelper();return;}
+   password='session';
+  } else password=candidate;
+  const rows=await request('registrations');
   if(session!==epoch)return;
-  password=candidate;candidate='';authenticated=true;queues.registrations={rows,state:'ready'};render();
+  candidate='';authenticated=true;staffRole=staffRole||'owner';queues.registrations={rows,state:'ready'};render();window.UWFL_STAFF?.showOwner();
   await Promise.allSettled(Object.keys(groups).filter(g=>g!=='registrations').map(group=>loadQueue(group,session)));
  }catch(e){if(session===epoch)error=e.unauthorized?'adminBadPassword':'adminLoginError';}
  finally{candidate='';if(session===epoch){busy=false;render();if(!authenticated)document.getElementById('admin-password')?.focus();}}
@@ -167,9 +186,9 @@ async function decide(group,id,action){
   if(e.code==='maker_pending'||e.code==='image_required'){error=e.code==='maker_pending'?'adminMakerPending':'adminImageRequired';}else{queues[group]={rows:[],state:'error'};error='adminUnconfirmed';}
  }finally{if(session===epoch&&authenticated){busy=false;render();document.querySelector('.admin-message:not([hidden]),.admin-error:not([hidden])')?.scrollIntoView({block:'nearest'});}}
 }
-document.addEventListener('click',async event=>{const b=event.target.closest('[data-mail-draft]');if(!b||busy||!authenticated||demo)return;b.disabled=true;try{const response=await fetch(API+'admin-mail-draft?id='+encodeURIComponent(b.dataset.mailDraft),{headers:{'X-Admin-Key':password},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('draft_unavailable');const mail=await response.json();const clean=v=>String(v||'').replace(/[\r\n]/g,'');const bytes=new TextEncoder().encode(mail.text);let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);const encoded=btoa(binary).match(/.{1,76}/g).join('\r\n');const eml='X-Unsent: 1\r\nTo: '+clean(mail.email)+'\r\nSubject: =?UTF-8?B?'+btoa(String.fromCharCode(...new TextEncoder().encode(clean(mail.subject))))+'?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+encoded+'\r\n';const url=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));const a=document.createElement('a');a.href=url;a.download='uwfl-delivery-'+b.dataset.mailDraft+'.eml';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{error='adminUnconfirmed';render();}finally{b.disabled=false;}});
-document.addEventListener('click',async event=>{const b=event.target.closest('[data-pattern-action]');if(!b||busy||!authenticated)return;const row=queues.patterns.rows.find(r=>String(r.id)===b.dataset.id);if(!row)return;const note=document.querySelector('[data-pattern-note="'+row.id+'"]')?.value||'';if(b.dataset.patternAction==='request_information'&&!note.trim()){document.querySelector('[data-pattern-note="'+row.id+'"]')?.focus();return;}busy=true;const session=epoch;try{if(demo){row.status={approve:'approved',request_information:'needs_info',reject:'rejected',start:'in_progress',complete:'completed',release:'released'}[b.dataset.patternAction];row.review_note=note;demoRows.patterns=queues.patterns.rows;await loadQueue('patterns',session);}else{const response=await fetch(API+'admin-pattern-requests',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':password},body:JSON.stringify({id:row.id,expected_status:row.status,action:b.dataset.patternAction,note}),signal:AbortSignal.timeout(20000)});if(response.status===401){endSession('adminSessionExpired');return;}const out=await response.json();if(!response.ok||!out.ok)throw Error(out.error||'update_failed');await loadQueue('patterns',session);}}catch(e){if(session===epoch){error='adminUnconfirmed';const messages={pattern_unavailable:lang==='nl'?'Dit patroon is al toegewezen. Kies een andere aanvraag.':'This pattern has already been assigned.',maker_pending:lang==='nl'?'Keur eerst de deelnemer goed.':'Approve the participant first.'};if(messages[e.message]){window.UWFL_UI.patternDecisionError=Array(8).fill(messages[e.message]);error='patternDecisionError';}}}finally{if(session===epoch){busy=false;render();}}});
-document.addEventListener('click',async event=>{const b=event.target.closest('[data-workflow]');if(!b||busy||!authenticated||demo)return;const row=queues.dossiers.rows.find(r=>String(r.id)===b.dataset.id);if(!row)return;const note=document.querySelector('[data-note="'+row.id+'"]')?.value||'';if(b.dataset.workflow==='request_information'&&!note.trim()){document.querySelector('[data-note="'+row.id+'"]')?.focus();return;}busy=true;b.disabled=true;try{const response=await fetch(API+'admin-artwork-progress',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':password},body:JSON.stringify({id:row.id,action:b.dataset.workflow,note}),signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('update_failed');await loadQueue('dossiers',epoch);}catch{error='adminUnconfirmed';}finally{busy=false;render();}});
+document.addEventListener('click',async event=>{const b=event.target.closest('[data-mail-draft]');if(!b||busy||!authenticated||demo)return;b.disabled=true;try{const response=await fetch(API+'admin-mail-draft?id='+encodeURIComponent(b.dataset.mailDraft),{headers:adminSession?{'X-Admin-Session':adminSession}:{'X-Admin-Key':password},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('draft_unavailable');const mail=await response.json();const clean=v=>String(v||'').replace(/[\r\n]/g,'');const bytes=new TextEncoder().encode(mail.text);let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);const encoded=btoa(binary).match(/.{1,76}/g).join('\r\n');const eml='X-Unsent: 1\r\nTo: '+clean(mail.email)+'\r\nSubject: =?UTF-8?B?'+btoa(String.fromCharCode(...new TextEncoder().encode(clean(mail.subject))))+'?=\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n'+encoded+'\r\n';const url=URL.createObjectURL(new Blob([eml],{type:'message/rfc822'}));const a=document.createElement('a');a.href=url;a.download='uwfl-delivery-'+b.dataset.mailDraft+'.eml';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch{error='adminUnconfirmed';render();}finally{b.disabled=false;}});
+document.addEventListener('click',async event=>{const b=event.target.closest('[data-pattern-action]');if(!b||busy||!authenticated)return;const row=queues.patterns.rows.find(r=>String(r.id)===b.dataset.id);if(!row)return;const note=document.querySelector('[data-pattern-note="'+row.id+'"]')?.value||'';if(b.dataset.patternAction==='request_information'&&!note.trim()){document.querySelector('[data-pattern-note="'+row.id+'"]')?.focus();return;}busy=true;const session=epoch;try{if(demo){row.status={approve:'approved',request_information:'needs_info',reject:'rejected',start:'in_progress',complete:'completed',release:'released'}[b.dataset.patternAction];row.review_note=note;demoRows.patterns=queues.patterns.rows;await loadQueue('patterns',session);}else{const response=await fetch(API+'admin-pattern-requests',{method:'POST',credentials:'omit',cache:'no-store',headers:adminSession?{'Content-Type':'application/json','X-Admin-Session':adminSession}:{'Content-Type':'application/json','X-Admin-Key':password},body:JSON.stringify({id:row.id,expected_status:row.status,action:b.dataset.patternAction,note}),signal:AbortSignal.timeout(20000)});if(response.status===401){endSession('adminSessionExpired');return;}const out=await response.json();if(!response.ok||!out.ok)throw Error(out.error||'update_failed');await loadQueue('patterns',session);}}catch(e){if(session===epoch){error='adminUnconfirmed';const messages={pattern_unavailable:lang==='nl'?'Dit patroon is al toegewezen. Kies een andere aanvraag.':'This pattern has already been assigned.',maker_pending:lang==='nl'?'Keur eerst de deelnemer goed.':'Approve the participant first.'};if(messages[e.message]){window.UWFL_UI.patternDecisionError=Array(8).fill(messages[e.message]);error='patternDecisionError';}}}finally{if(session===epoch){busy=false;render();}}});
+document.addEventListener('click',async event=>{const b=event.target.closest('[data-workflow]');if(!b||busy||!authenticated||demo)return;const row=queues.dossiers.rows.find(r=>String(r.id)===b.dataset.id);if(!row)return;const note=document.querySelector('[data-note="'+row.id+'"]')?.value||'';if(b.dataset.workflow==='request_information'&&!note.trim()){document.querySelector('[data-note="'+row.id+'"]')?.focus();return;}busy=true;b.disabled=true;try{const response=await fetch(API+'admin-artwork-progress',{method:'POST',credentials:'omit',cache:'no-store',headers:adminSession?{'Content-Type':'application/json','X-Admin-Session':adminSession}:{'Content-Type':'application/json','X-Admin-Key':password},body:JSON.stringify({id:row.id,action:b.dataset.workflow,note}),signal:AbortSignal.timeout(20000)});if(!response.ok)throw Error('update_failed');await loadQueue('dossiers',epoch);}catch{error='adminUnconfirmed';}finally{busy=false;render();}});
 document.addEventListener('submit',event=>{if(event.target.id==='admin-login-form')signIn(event);});
 document.addEventListener('input',event=>{if(event.target.id==='admin-search'){query=event.target.value;renderList();}});
 document.addEventListener('change',event=>{if(event.target.id==='admin-language'&&!busy&&locales.includes(event.target.value)){lang=event.target.value;try{localStorage.setItem('uwfl_preview_lang',lang);}catch{}render();}});
@@ -187,8 +206,9 @@ document.addEventListener('click',event=>{
 });
 dialog.addEventListener('cancel',()=>{rejectTarget=null;});
 dialog.addEventListener('close',()=>{rejectTarget=null;dialog.innerHTML='';});
-window.addEventListener('pagehide',()=>endSession());
+window.addEventListener('pagehide',()=>endSession('keep'));
 render();if(demo)refresh();
+(async()=>{if(demo)return;let saved='';try{saved=sessionStorage.getItem('uwfl_admin_session')||'';}catch{}if(!saved)return;adminSession=saved;try{const response=await fetch(API+'admin-staff',{method:'POST',credentials:'omit',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Session':saved},body:JSON.stringify({action:'me'})});const out=await response.json().catch(()=>({}));if(!response.ok){adminSession='';try{sessionStorage.removeItem('uwfl_admin_session');}catch{}return;}staffRole=out.role;authenticated=true;if(staffRole==='helper'){render();window.UWFL_STAFF?.showHelper();return;}password='session';await refresh();window.UWFL_STAFF?.showOwner();}catch{}})();
 
 document.addEventListener('click',event=>{const b=event.target.closest('[data-dossier-id],[data-archive-dossier]');if(!b)return;const row=b.dataset.archiveDossier?queues.dossiers.rows.find(r=>String(r.id)===b.dataset.archiveDossier):queues.panels.rows.find(r=>String(r.id)===b.dataset.dossierId);if(row?.dossier)window.UWFL_PRINT_DOSSIER(row.dossier.details,[row.first_name,row.last_name].join(' '));});
 })();
