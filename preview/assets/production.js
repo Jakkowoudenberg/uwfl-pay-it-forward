@@ -16,7 +16,12 @@ const copy={
  liveInvalid:['Controleer je gegevens en verplichte foto of logo. Gebruik bij een website het volledige https://-adres.','Check your details and required photo or logo. Use a full https:// address for a website.','Prüfe deine Angaben und das erforderliche Foto oder Logo. Gib Websites vollständig mit https:// an.','Vérifiez vos données et la photo ou le logo obligatoire. Utilisez une adresse de site complète avec https://.','Revisa tus datos y la foto o logo obligatorio. Usa una dirección web completa con https://.','Controlla i dati e la foto o il logo obbligatorio. Usa l’indirizzo web completo con https://.'],
  liveRate:['Even wachten: er zijn kort achter elkaar meerdere verzoeken gedaan. Probeer het over een minuut opnieuw.','Please wait: several requests were made in a short time. Try again in a minute.','Bitte warte: mehrere Anfragen in kurzer Zeit. Versuche es in einer Minute erneut.','Veuillez patienter : plusieurs demandes rapprochées. Réessayez dans une minute.','Espera un momento: se han hecho varias solicitudes seguidas. Reinténtalo en un minuto.','Attendi: sono state fatte più richieste ravvicinate. Riprova tra un minuto.'],
  liveCaptcha:['De beveiligingscontrole lukte niet. Ververs de pagina en probeer opnieuw.','The security check failed. Refresh the page and try again.','Die Sicherheitsprüfung ist fehlgeschlagen. Lade die Seite neu und versuche es erneut.','Le contrôle de sécurité a échoué. Actualisez la page et réessayez.','La comprobación de seguridad falló. Actualiza la página e inténtalo de nuevo.','Il controllo di sicurezza non è riuscito. Aggiorna la pagina e riprova.'],
- liveImages:['Kies maximaal acht foto’s, elk maximaal 5 MB.','Choose up to eight photos, each up to 5 MB.','Wähle bis zu acht Fotos mit jeweils höchstens 5 MB.','Choisissez jusqu’à huit photos de 5 Mo maximum chacune.','Elige hasta ocho fotos de un máximo de 5 MB cada una.','Scegli fino a otto foto da massimo 5 MB ciascuna.'],
+ liveImages:['Kies maximaal acht foto’s, elk maximaal 25 MB.','Choose up to eight photos, each up to 25 MB.','Wähle bis zu acht Fotos mit jeweils höchstens 25 MB.','Choisissez jusqu’à huit photos de 25 Mo maximum chacune.','Elige hasta ocho fotos de un máximo de 25 MB cada una.','Scegli fino a otto foto da massimo 25 MB ciascuna.'],
+ imageHint:["Kies een JPG-, PNG- of WebP-foto van maximaal 25 MB. HEIC werkt als je browser deze kan openen. Grote foto’s worden automatisch verkleind.", "Choose a JPG, PNG or WebP photo up to 25 MB. HEIC works if your browser can open it. Large photos are automatically reduced.", "Wähle ein JPG-, PNG- oder WebP-Foto bis 25 MB. HEIC funktioniert, wenn dein Browser es öffnen kann. Große Fotos werden automatisch verkleinert.", "Choisissez une photo JPG, PNG ou WebP de 25 Mo maximum. Le format HEIC fonctionne si votre navigateur peut l’ouvrir. Les grandes photos sont réduites automatiquement.", "Elige una foto JPG, PNG o WebP de hasta 25 MB. HEIC funciona si tu navegador puede abrirlo. Las fotos grandes se reducen automáticamente.", "Scegli una foto JPG, PNG o WebP fino a 25 MB. HEIC funziona se il browser riesce ad aprirlo. Le foto grandi vengono ridotte automaticamente."],
+ imageError:["Kies een foto van maximaal 25 MB. Gebruik een JPG- of PNG-foto.", "Choose a photo up to 25 MB. Please use a JPG or PNG photo.", "Wähle ein Foto bis 25 MB. Bitte verwende ein JPG- oder PNG-Foto.", "Choisissez une photo de 25 Mo maximum. Veuillez utiliser une photo JPG ou PNG.", "Elige una foto de hasta 25 MB. Utiliza una foto JPG o PNG.", "Scegli una foto fino a 25 MB. Usa una foto JPG o PNG."],
+ liveImageDecode:["Je browser kan deze foto niet openen. Gebruik een JPG- of PNG-foto.", "Your browser cannot open this photo. Please use a JPG or PNG photo.", "Dein Browser kann dieses Foto nicht öffnen. Bitte verwende ein JPG- oder PNG-Foto.", "Votre navigateur ne peut pas ouvrir cette photo. Veuillez utiliser une photo JPG ou PNG.", "Tu navegador no puede abrir esta foto. Utiliza una foto JPG o PNG.", "Il browser non riesce ad aprire questa foto. Usa una foto JPG o PNG."],
+ liveImageTooLarge:["De foto is te groot om te uploaden. Kies een kleinere JPG- of PNG-foto en probeer opnieuw.", "The photo is too large to upload. Choose a smaller JPG or PNG photo and try again.", "Das Foto ist zu groß zum Hochladen. Wähle ein kleineres JPG- oder PNG-Foto und versuche es erneut.", "La photo est trop volumineuse pour être envoyée. Choisissez une photo JPG ou PNG plus petite et réessayez.", "La foto es demasiado grande para subirla. Elige una foto JPG o PNG más pequeña e inténtalo de nuevo.", "La foto è troppo grande per essere caricata. Scegli una foto JPG o PNG più piccola e riprova."],
+ liveServerError:["De server heeft het versturen niet bevestigd. Je ingevulde gegevens staan er nog. Probeer het over een moment opnieuw.", "The server did not confirm the submission. Your details are still here. Please try again in a moment.", "Der Server hat das Senden nicht bestätigt. Deine Angaben sind noch vorhanden. Bitte versuche es in einem Moment erneut.", "Le serveur n’a pas confirmé l’envoi. Vos données sont conservées. Veuillez réessayer dans un instant.", "El servidor no ha confirmado el envío. Tus datos siguen aquí. Inténtalo de nuevo en un momento.", "Il server non ha confermato l’invio. I tuoi dati sono ancora qui. Riprova tra un momento."],
  liveMailNote:['Je inzending is opgeslagen. De ontvangst van de bevestigingsmail kon niet worden gecontroleerd. Bewaar je deelnemersnummer en neem bij vragen contact op.','Your submission is saved. Receipt of the confirmation email could not be verified. Keep your participant number and contact us with any questions.','Dein Beitrag ist gespeichert. Der Empfang der Bestätigungs-E-Mail konnte nicht geprüft werden. Bewahre deine Teilnehmernummer auf und kontaktiere uns bei Fragen.','Votre envoi est enregistré. La réception du courriel n’a pas pu être vérifiée. Conservez votre numéro et contactez-nous en cas de question.','Tu envío está guardado. No se pudo verificar la recepción del correo. Guarda tu número y contáctanos si tienes preguntas.','Il tuo invio è salvato. La ricezione dell’e-mail non è stata verificata. Conserva il numero e contattaci per domande.'],
  adminLiveNote:['Inzendingen verschijnen pas na goedkeuring. Contactberichten blijven privé.','Submissions appear only after approval. Contact messages stay private.','Beiträge erscheinen erst nach Freigabe. Kontaktnachrichten bleiben privat.','Les envois apparaissent après validation. Les messages restent privés.','Los envíos aparecen tras su aprobación. Los mensajes son privados.','Gli invii appaiono dopo l’approvazione. I messaggi rimangono privati.'],
  adminMailNote:['Bij goedkeuring wordt automatisch de bestaande UWFL-maildienst aangeroepen met de verzendregio van dit paneel.','Approval automatically calls the existing UWFL mail service with this panel’s shipping region.','Die Freigabe ruft automatisch den bestehenden UWFL-Maildienst mit der Versandregion auf.','La validation appelle automatiquement le service de messagerie UWFL avec la région d’expédition.','La aprobación activa automáticamente el servicio de correo UWFL con la región de envío.','L’approvazione attiva automaticamente il servizio e-mail UWFL con la regione di spedizione.'],
@@ -46,25 +51,69 @@ async function post(endpoint,data,action='submit'){
  try{
   const token=await recaptcha(action);
   const response=await fetch('/.netlify/functions/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,recaptcha_token:token}),credentials:'omit',signal:controller.signal});
-  const result=await response.json();
+  const responseError=code=>Object.assign(new Error(code),{code});
+   if(response.status===413)throw responseError('upload_too_large');
+   let result;
+   try{
+    result=typeof response.text==='function'?JSON.parse(await response.text()):await response.json();
+    if(!result||typeof result!=='object'||Array.isArray(result))throw new Error('invalid_response');
+   }catch{throw responseError('invalid_server_response');}
   if(!response.ok||result.ok===false){const error=new Error(result.error||'service_unavailable');error.code=result.error;throw error;}
   return result;
  }finally{clearTimeout(timer);}
 }
-async function imageData(file){
- if(!file||file.size>5*1024*1024)throw new Error('image_required');
- const url=URL.createObjectURL(file),image=new Image();
- try{
-  image.src=url;await image.decode();
-  let scale=Math.min(1,1800/image.naturalWidth,1800/image.naturalHeight);
-  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
-  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
-  let data=canvas.toDataURL('image/webp',.88);
-  if(data.length>3e6)data=canvas.toDataURL('image/webp',.65);
-  if(data.length>4e6)throw new Error('image_too_large');
-  return {fileData:data,fileType:data.slice(5,data.indexOf(';')),fileName:file.name};
- }finally{URL.revokeObjectURL(url);}
-}
+ function imageKind(file){
+  if(!file)return '';
+  const type=String(file.type||'').toLowerCase(),name=String(file.name||'');
+  if(['image/jpeg','image/png','image/webp'].includes(type))return 'image';
+  if(['image/heic','image/heif','image/heic-sequence','image/heif-sequence'].includes(type))return 'heic';
+  if(!type||type==='application/octet-stream'){
+   if(/[.](heic|heif)$/i.test(name))return 'heic';
+   if(/[.](jpe?g|png|webp)$/i.test(name))return 'image';
+  }
+  return '';
+ }
+ async function imageData(file){
+  if(!file)throw new Error('image_required');
+  if(!imageKind(file)||file.size===0)throw new Error('image_unreadable');
+  if(file.size>25*1024*1024)throw new Error('image_too_large');
+  const url=URL.createObjectURL(file),image=new Image(),canvas=document.createElement('canvas');
+  try{
+   try{
+    image.src=url;await image.decode();
+    if(!image.naturalWidth||!image.naturalHeight)throw new Error('image_unreadable');
+   }catch{throw new Error('image_unreadable');}
+   const ctx=canvas.getContext('2d');
+   if(!ctx)throw new Error('image_unreadable');
+   let longest=Math.min(1800,Math.max(image.naturalWidth,image.naturalHeight));
+   const limit=4000000;
+   const encode=(type,quality)=>{try{return canvas.toDataURL(type,quality)||'';}catch{return '';}};
+   const draw=white=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(white){ctx.fillStyle='#ffffff';ctx.fillRect(0,0,canvas.width,canvas.height);}
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+   };
+   for(let attempt=0;attempt<8;attempt++){
+    const scale=Math.min(1,longest/image.naturalWidth,longest/image.naturalHeight);
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    let data=encode('image/webp',.88);
+    if(!data.startsWith('data:image/webp;base64,')||data.length>limit){
+     if(ctx.clearRect&&ctx.fillRect)draw(true);
+     for(const quality of [.88,.72,.58,.45]){
+      data=encode('image/jpeg',quality);
+      if(!data.startsWith('data:image/jpeg;base64,')||data.length<=limit)break;
+     }
+    }
+    const match=/^data:(image[/](?:jpeg|png|webp));base64,/.exec(data);
+    if(!match)throw new Error('image_unreadable');
+    if(data.length<=limit)return {fileData:data,fileType:match[1],fileName:file.name};
+    longest=Math.max(1,Math.floor(longest*.75));
+   }
+   throw new Error('image_too_large');
+  }finally{URL.revokeObjectURL(url);}
+ }
 async function upload(file,endpoint,extra={}){
  let known=uploaded.get(file);if(!known){known=new Map();uploaded.set(file,known);}
  if(known.has(endpoint))return known.get(endpoint);
@@ -75,6 +124,7 @@ async function upload(file,endpoint,extra={}){
 function id(draft){return draft._requestId||(draft._requestId=crypto.randomUUID());}
 function selectedCountry(draft,key){return draft[key]==='Other'?draft[key+'-other']:draft[key];}
 window.UWFL_SUBMIT={
+ imageKind,
  async join(draft,photo,lang){
   const data={request_id:id(draft),naam:draft.name,bedrijf:draft.company,email:draft.email,land:selectedCountry(draft,'country'),telefoon:draft.phone,vak:draft.trade,bericht:draft.story,type:{maker:'Maker',contributor:'Contributor',participant:'Participant',student:'Student'}[draft.role],social_post:draft.share,lang};
   data.photo_url=await upload(photo.file,'upload-photo');return post('register',data,'register');
@@ -93,6 +143,10 @@ window.UWFL_SUBMIT={
   data.logo_url=await upload(logo.file,org?'org-logo':'sponsor-logo');return post(org?'org-submit':'sponsor-submit',data,org?'organisation':'sponsor');
  },
  contact(draft,context,lang){return post('contact-submit',{request_id:id(draft),name:draft['contact-name'],company:draft['contact-company'],email:draft['contact-email'],message:draft['contact-message'],context,lang},'contact');},
- error(error){if(error.code==='credentials_mismatch'||error.code==='missing_credentials')return 'liveCredentials';if(error.code==='rate_limited')return 'liveRate';if(error.code==='recaptcha_failed')return 'liveCaptcha';if(/invalid_|image_|missing_/.test(error.code||error.message))return 'liveInvalid';return 'liveError';}
+ error(error){const code=error.code||error.message;
+  if(code==='upload_too_large'||code==='image_too_large')return 'liveImageTooLarge';
+  if(code==='image_unreadable')return 'liveImageDecode';
+  if(code==='invalid_server_response')return 'liveServerError';
+  if(error.code==='credentials_mismatch'||error.code==='missing_credentials')return 'liveCredentials';if(error.code==='rate_limited')return 'liveRate';if(error.code==='recaptcha_failed')return 'liveCaptcha';if(/invalid_|image_|missing_/.test(error.code||error.message))return 'liveInvalid';return 'liveError';}
 };
 })();
