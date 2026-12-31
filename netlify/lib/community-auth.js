@@ -103,7 +103,7 @@ function create({sign,cleanName}) {
       const token=crypto.randomBytes(32).toString('base64url');
       const ticket=crypto.randomBytes(32).toString('base64url');
       const tokenId=crypto.randomUUID();
-      const link=origin+'/#people&activate='+token;
+      const link=origin+'/#floorum&activate='+token;
       const issued=await rpc('community_issue_activation',{
         p_number:number,p_registration:row.registration_id,p_email:stored,
         p_token_hash:hash(token),p_dispatch_hash:hash(ticket),p_payload:mail.encrypt(link)

@@ -3,17 +3,19 @@
 (()=>{
 'use strict';
 const initialActivation=(()=>{
- const m=/^#(?:people|community)&activate=(.*)$/.exec(location.hash);
- if(m){history.replaceState(history.state,'',location.pathname+location.search+'#people');
+ const m=/^#(?:floorum|people|community)&activate=(.*)$/.exec(location.hash);
+ if(m){history.replaceState(history.state,'',location.pathname+location.search+'#floorum');
   try{sessionStorage.setItem('uwfl_community_activation',m[1]);}catch{}
   return m[1];}
- try{return location.hash==='#people'?sessionStorage.getItem('uwfl_community_activation'):null;}catch{return null;}
+ try{return location.hash==='#floorum'?sessionStorage.getItem('uwfl_community_activation'):null;}catch{return null;}
 })();
 const API='/.netlify/functions/community';
 const KEY='uwfl_community_session';
 const LANGS=['nl','en','de','fr','es','it','pt','pl'];
 // order: nl, en, de, fr, es, it, pt, pl
 const C={
+ aboutTitle:["Waarvoor is het Floorum?","What is the Floorum for?","Wofür ist das Floorum da?","À quoi sert le Floorum ?","¿Para qué sirve el Floorum?","A cosa serve il Floorum?","Para que serve o Floorum?","Do czego służy Floorum?"],
+ aboutText:["Het UWFL Floorum is de ontmoetingsplek voor UWFL-deelnemers. Deel je voortgang en foto’s van werk in uitvoering, stel vragen over je paneel, verzending of de tentoonstelling, help en inspireer collega-vloerleggers en blijf verbonden met de UWFL-familie — in de geest van iets doorgeven aan anderen.","The UWFL Floorum is the meeting place for UWFL participants. Share your progress and work-in-progress photos, ask questions about your panel, shipping or the exhibition, help and inspire fellow floor layers, and stay connected with the UWFL family — in the spirit of paying it forward.","Das UWFL Floorum ist der Treffpunkt für UWFL-Teilnehmende. Teile deine Fortschritte und Fotos deiner laufenden Arbeiten, stelle Fragen zu deinem Paneel, zum Versand oder zur Ausstellung, hilf anderen Bodenlegerinnen und Bodenlegern und inspiriere sie, und bleibe mit der UWFL-Familie verbunden — im Sinne davon, Gutes weiterzugeben.","Le UWFL Floorum est le lieu de rencontre des participants UWFL. Partagez vos avancées et des photos de vos travaux en cours, posez des questions sur votre panneau, l’expédition ou l’exposition, aidez et inspirez d’autres poseurs de sols, et restez en contact avec la famille UWFL — dans l’esprit de transmettre à votre tour.","El UWFL Floorum es el punto de encuentro de los participantes de UWFL. Comparte tus avances y fotos de tu trabajo en curso, haz preguntas sobre tu panel, el envío o la exposición, ayuda e inspira a otros instaladores de suelos y mantente en contacto con la familia UWFL, con el espíritu de transmitir a otros lo que recibimos.","Il UWFL Floorum è il luogo d’incontro dei partecipanti UWFL. Condividi i tuoi progressi e le foto dei lavori in corso, fai domande sul tuo pannello, sulla spedizione o sulla mostra, aiuta e ispira altri posatori di pavimenti e rimani in contatto con la famiglia UWFL, nello spirito di trasmettere ad altri ciò che riceviamo.","O UWFL Floorum é o ponto de encontro dos participantes da UWFL. Partilhe os seus progressos e fotografias do trabalho em curso, faça perguntas sobre o seu painel, o envio ou a exposição, ajude e inspire outros instaladores de pavimentos e mantenha-se ligado à família UWFL — no espírito de transmitir aos outros o bem que recebemos.","UWFL Floorum to miejsce spotkań uczestników UWFL. Dziel się postępami i zdjęciami trwających prac, zadawaj pytania dotyczące swojego panelu, wysyłki lub wystawy, pomagaj innym podłogowcom i inspiruj ich oraz utrzymuj kontakt z rodziną UWFL — w duchu przekazywania dobra dalej."],
  introWelcome:["Welkom op het UWFL Floorum!","Welcome to the UWFL Floorum!","Willkommen im UWFL Floorum!","Bienvenue sur le UWFL Floorum !","¡Te damos la bienvenida al UWFL Floorum!","Ti diamo il benvenuto nel UWFL Floorum!","Boas-vindas ao UWFL Floorum!","Witamy na UWFL Floorum!"],
  introAsk:["Stel jezelf kort voor aan de groep.","Briefly introduce yourself to the group","Stell dich der Gruppe kurz vor.","Présentez-vous brièvement au groupe.","Preséntate brevemente al grupo.","Presentati brevemente al gruppo.","Apresente-se brevemente ao grupo.","Przedstaw się krótko grupie."],
  introStart:["Mezelf voorstellen","Introduce myself","Mich vorstellen","Me présenter","Presentarme","Presentarmi","Apresentar-me","Przedstaw się"],
@@ -160,7 +162,7 @@ async function call(action,data={},auth=true){
 }
 function message(err){const code=err&&(err.code||err.message);if(code==='rate_limited')return t('rateLimited');if(code==='tooLarge'||code==='image_too_large')return t('tooLarge');if(code==='sessionEnded'||code==='login_required')return t('sessionEnded');if(code==='invalid_image')return t('notImage');return t('error');}
 
-function onCommunityTab(){const h=location.hash.slice(1);return h==='people'||h==='community';}
+function onCommunityTab(){const h=location.hash.slice(1);return h==='floorum';}
 
 async function loadFeed(){
  if(!appMode){paint();return;}
@@ -182,11 +184,13 @@ function authError(err){
  const code=err&&(err.code||err.message);
  return ({rate_limited:t('authLimited'),invalid_link:t('invalidLink'),password_short:t('passwordShort'),password_long:t('passwordLong'),password_mismatch:t('passwordMismatch'),missing_credentials:t('fillActivation'),credentials_mismatch:t('loginFailed')})[code]||t('error');
 }
+let aboutOpen=false;
+function aboutFloorum(){return '<section class="uc-about"><h2>'+esc(t('aboutTitle'))+'</h2><p>'+esc(t('aboutText'))+'</p></section>';}
 function authHeader(intro){
  return '<div class="shell uc"><section class="uc-gate" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1 id="uc-title">'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p>'+
- '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+(intro?'<p class="uc-lead">'+esc(intro)+'</p>':'');
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+aboutFloorum()+(intro?'<p class="uc-lead">'+esc(intro)+'</p>':'');
 }
-function authEnd(){return '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';}
+function authEnd(){return '<p class="uc-directory-link"><a href="#participants">'+esc(t('directory'))+' ↗</a></p></section></div>';}
 function authAlert(){return state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p></div>':'';}
 function contactHint(){return '<div class="uc-contact-hint"><p>'+esc(t('contactHint'))+'</p>'+contactLink()+'</div>';}
 let mailReady=null,authConfigStarted=false;
@@ -269,9 +273,9 @@ async function verifyActivation(value){
  current.checking=false;paint();
 }
 function captureActivation(){
- const m=/^#(?:people|community)&activate=(.*)$/.exec(location.hash);
+ const m=/^#(?:floorum|people|community)&activate=(.*)$/.exec(location.hash);
  if(!m)return null;
- history.replaceState(history.state,'',location.pathname+location.search+'#people');
+ history.replaceState(history.state,'',location.pathname+location.search+'#floorum');
  return m[1];
 }
 function contactLink(){return '<a class="uc-contact-link" href="/information.html#contact">'+esc(t('contactButton'))+' ↗</a>';}
@@ -315,10 +319,10 @@ function feedView(){
  const posts=(state.feed?.posts||[]).filter(p=>state.filter==='all'||p.kind==='question');
  return '<div class="shell uc"><div class="uc-head"><div><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p><p class="uc-members small"><span aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p></div>'+
  '<div class="uc-me"><span>'+esc(t('welcome'))+' <strong>'+esc(me.name||'')+'</strong></span><button type="button" class="uc-link" data-uc-logout>'+esc(t('logout'))+'</button></div></div>'+
- '<div class="uc-layout"><div class="uc-main">'+introPrompt()+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
+ '<div class="uc-layout"><div class="uc-main">'+'<details class="uc-about uc-about-feed" data-uc-about'+(aboutOpen?' open':'')+'><summary>'+esc(t('aboutTitle'))+'</summary><p>'+esc(t('aboutText'))+'</p></details>'+introPrompt()+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
  '<div class="uc-filters" role="tablist"><button type="button" role="tab" aria-selected="'+(state.filter==='all')+'" data-uc-filter="all">'+esc(t('all'))+'</button><button type="button" role="tab" aria-selected="'+(state.filter==='question')+'" data-uc-filter="question">'+esc(t('questions'))+'</button></div>'+
  (posts.length?posts.map(postView).join(''):'<p class="uc-empty">'+esc(t('empty'))+'</p>')+'</div>'+
- '<aside class="uc-side"><p>'+esc(t('rules'))+'</p><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></aside></div></div>';
+ '<aside class="uc-side"><p>'+esc(t('rules'))+'</p><a href="#participants">'+esc(t('directory'))+' ↗</a></aside></div></div>';
 }
 
 function installView(){
@@ -336,9 +340,9 @@ function installView(){
   content+='<p class="uc-hint">'+esc(t('installHint'))+'</p>';
  }
  return '<div class="shell uc"><section class="uc-gate uc-install" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p>'+
- '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+aboutFloorum()+
  '<h2 id="uc-title" class="uc-install-title">'+esc(t('installTitle'))+'</h2><p class="uc-lead">'+esc(t('installIntro'))+'</p>'+content+
- '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';
+ '<p class="uc-directory-link"><a href="#participants">'+esc(t('directory'))+' ↗</a></p></section></div>';
 }
 function paint(){
  if(!onCommunityTab()||directoryMode)return;
@@ -352,15 +356,6 @@ function paint(){
  lastLang=lang();
  rendering=false;
 }
-function showDirectory(){
- directoryMode=true;
- const main=document.getElementById('main');
- if(directoryHTML){rendering=true;main.innerHTML=directoryHTML;rendering=false;}
- rendering=true;
- const bar=document.createElement('div');bar.className='shell uc-back';bar.innerHTML='<a href="#people" class="text-link" data-uc-back>← '+esc(t('backToCommunity'))+'</a>';
- main.prepend(bar);rendering=false;
-}
-
 // Client-side resize/compress, same approach as the Safari upload fix: JPEG fallback when WebP encoding is unavailable.
 async function compress(file){
  if(!/^image\//.test(file.type)&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))throw Error('notImage');
@@ -458,9 +453,7 @@ document.addEventListener('click',async e=>{
  const el=e.target.closest?.('[data-uc-directory],[data-uc-back],[data-uc-compose],[data-uc-cancel],[data-uc-logout],[data-uc-like],[data-uc-comments],[data-uc-report],[data-uc-report-comment],[data-uc-delete],[data-uc-delete-comment],[data-uc-filter],[data-uc-remove-photo],[data-uc-reload],[data-uc-intro],[data-uc-intro-later]');
  if(!el)return;
  e.preventDefault();
- if(el.hasAttribute('data-uc-directory')){showDirectory();return;}
- if(el.hasAttribute('data-uc-back')){directoryMode=false;paint();window.scrollTo(0,0);return;}
- if(el.hasAttribute('data-uc-intro')){state.draft.kind='intro';state.composing=true;state.error='';paint();document.querySelector('#uc-post textarea')?.focus();return;}
+  if(el.hasAttribute('data-uc-intro')){state.draft.kind='intro';state.composing=true;state.error='';paint();document.querySelector('#uc-post textarea')?.focus();return;}
  if(el.hasAttribute('data-uc-intro-later')){
   if(state.introBusy)return;
   const current=token;state.introBusy=true;state.introError='';el.disabled=true;
@@ -504,6 +497,7 @@ document.addEventListener('change',async e=>{
  }
  paint();
 });
+document.addEventListener('toggle',e=>{if(e.target.matches?.('[data-uc-about]')&&e.target.isConnected)aboutOpen=e.target.open;},true);
 document.addEventListener('input',e=>{if(e.target.matches?.('#uc-post textarea'))state.draft.body=e.target.value;});
 
 function sync(){
@@ -511,8 +505,6 @@ function sync(){
  const main=document.getElementById('main');if(!main)return;
  if(directoryMode){if(!main.querySelector('.uc-back'))showDirectory();return;}
  if(!main.querySelector('.uc')){
-  // Keep the original participant directory so members can still open it.
-  if(main.querySelector('.card,.page-head'))directoryHTML=main.innerHTML;
   paint();
  }else if(lastLang!==lang())paint();
 }

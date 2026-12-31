@@ -22,7 +22,7 @@ No new mail provider or hosting secret is required.
 Until that extension is installed, `COMMUNITY_MAIL_READY` in `netlify/lib/community-mail.js`
 remains false and no activation mail is sent. The temporary login described below is used during this period.
 
-Live links open `https://unitedwoodfloorlayers.com/#people&activate=…`.
+Live links open `https://unitedwoodfloorlayers.com/#floorum&activate=…`. Previously issued links using #people&activate=… also open Floorum.
 Deploy previews use their own URL. Preview and local environments send activation mail only
 to `unitedwoodfloorlayers@gmail.com`, because they share the production database.
 
@@ -45,3 +45,7 @@ Setting COMMUNITY_MAIL_READY=true and deploying switches both the server and the
 
 Apply `supabase/migrations/20261231_uwfl_floorum_intro.sql` before deploying the introduction prompt.
 See `scripts/mail/FLOORUM-PARTICIPANT-MAIL.md` for the wording to add to the external participant welcome email.
+
+## Navigation
+
+Floorum is at #floorum and the public participant list is at #participants. Older #people and #community links redirect to the public participant list.
