@@ -2,6 +2,7 @@
 'use strict';
 const API='/.netlify/functions/community';
 let key='';
+let officialPosts=[];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function call(action,data={}){
  const r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({action,...data})});
@@ -12,15 +13,16 @@ async function call(action,data={}){
 const when=iso=>{try{return new Date(iso).toLocaleString('nl-NL');}catch{return '';}};
 async function load(){
  const data=await call('admin_list');
+ officialPosts=data.posts.filter(p=>p.official);
  const open=data.reports.filter(r=>!r.resolved);
  document.getElementById('summary').textContent=data.posts.length+' berichten · '+open.length+' open meldingen';
  const reportsFor=(postId,commentId)=>data.reports.filter(r=>(commentId?r.comment_id===commentId:r.post_id===postId&&!r.comment_id));
  document.getElementById('posts').innerHTML=data.posts.map(p=>{
   const reps=reportsFor(p.id);
-  return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> #'+String(p.participant_number).padStart(4,'0')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':p.kind==='intro'?' · Intro':'')+(p.hidden?' · <b>Verborgen</b>':'')+
+  return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> '+(p.official?'· Officieel · UWFL':'#'+String(p.participant_number).padStart(4,'0'))+(p.pinned?' · Vastgezet':'')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':p.kind==='intro'?' · Intro':'')+(p.hidden?' · <b>Verborgen</b>':'')+
   '<p>'+esc(p.body).replace(/\n/g,'<br>')+'</p><div class="ca-photos">'+(p.photos||[]).map(ph=>'<img src="'+esc(ph.url)+'" alt="">').join('')+'</div>'+
   reps.map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
-  '<div class="ca-row"><button data-hide-post="'+esc(p.id)+'" data-hidden="'+(!p.hidden)+'">'+(p.hidden?'Weer tonen':'Verbergen')+'</button></div>'+
+  '<div class="ca-row"><button data-hide-post="'+esc(p.id)+'" data-hidden="'+(!p.hidden)+'">'+(p.hidden?'Weer tonen':'Verbergen')+'</button>'+(p.official?'<button type="button" data-official-edit="'+esc(p.id)+'">Bewerken</button><button type="button" data-official-pin="'+esc(p.id)+'">'+(p.pinned?'Losmaken':'Vastzetten')+'</button><button type="button" data-official-delete="'+esc(p.id)+'">Verwijderen</button>':'')+'</div>'+
   p.comments.map(c=>'<div class="ca-comment"><strong>'+esc(c.author_name)+'</strong> #'+String(c.participant_number).padStart(4,'0')+(c.hidden?' · <b>Verborgen</b>':'')+'<br>'+esc(c.body)+
    reportsFor(p.id,c.id).map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
    '<div class="ca-row"><button data-hide-comment="'+esc(c.id)+'" data-hidden="'+(!c.hidden)+'">'+(c.hidden?'Reactie weer tonen':'Reactie verbergen')+'</button></div></div>').join('')+
@@ -92,5 +94,91 @@ document.getElementById('participant-result').addEventListener('submit',async e=
    ? (out.participant.password_set?'Opgeslagen. De deelnemer logt in met het bestaande wachtwoord.'+(p.email.toLowerCase()!==email.toLowerCase()?' Bestaande sessies zijn beëindigd.':''):'Opgeslagen. De deelnemer kan nu inloggen op UWFL Floorum met het deelnemersnummer en dit e-mailadres.')
    : (out.participant.password_set?(p.email.toLowerCase()!==email.toLowerCase()?'Opgeslagen. Het wachtwoord blijft hetzelfde; bestaande sessies zijn beëindigd.':'Opgeslagen. Het e-mailadres is ongewijzigd.'):'Opgeslagen. De deelnemer kan via dit e-mailadres een activatielink aanvragen.'));
  }catch(err){participantMessage(participantError(err),true);b.disabled=false;}
+});
+let officialDraft={id:null,photos:[],busy:false};
+const officialForm=document.getElementById('official-form');
+function officialMessage(text,error=false){const el=document.getElementById('official-message');el.textContent=text;el.className=error?'uc-error':'';}
+function officialError(err){return ({
+ pin_limit:'Er zijn al 3 berichten vastgezet. Maak eerst een ander bericht los.',
+ too_many_photos:'Je kunt maximaal 4 foto’s toevoegen.',
+ notImage:'Alleen foto’s kunnen worden toegevoegd.',
+ tooLarge:'Deze foto is te groot.',
+ image_too_large:'Deze foto is te groot.',
+ invalid_image:'Een foto kon niet worden gelezen.',
+ invalid_fields:'Schrijf een bericht of voeg een foto toe (maximaal 2000 tekens).',
+ rate_limited:'Te veel pogingen. Probeer het later opnieuw.'
+})[err.message]||'Opslaan mislukt. Probeer het opnieuw.';}
+function renderOfficial(){
+ document.getElementById('official-title').textContent=officialDraft.id?'Officieel bericht bewerken':'Post as UWFL';
+ document.getElementById('official-submit').textContent=officialDraft.busy?'Bezig…':officialDraft.id?'Wijzigingen opslaan':'Plaatsen namens UWFL';
+ document.getElementById('official-cancel').hidden=!officialDraft.id;
+ officialForm.querySelectorAll('button,input,textarea').forEach(el=>el.disabled=officialDraft.busy);
+ document.getElementById('official-previews').innerHTML=officialDraft.photos.map((p,i)=>'<div class="ca-preview"><img src="'+esc(p.preview||p.url)+'" alt="Foto '+(i+1)+'"><button type="button" data-official-remove="'+i+'"'+(officialDraft.busy?' disabled':'')+'>Foto verwijderen</button></div>').join('');
+}
+function resetOfficial(){
+ officialDraft={id:null,photos:[],busy:false};officialForm.reset();renderOfficial();
+}
+document.getElementById('official-files').addEventListener('change',async e=>{
+ const files=[...e.target.files];e.target.value='';
+ if(officialDraft.busy)return;
+ officialDraft.busy=true;officialMessage('');renderOfficial();
+ try{
+  for(const file of files){
+   if(officialDraft.photos.length>=4)throw Error('too_many_photos');
+   officialDraft.photos.push(await window.UWFL_COMPRESS_COMMUNITY_PHOTO(file));
+  }
+ }catch(err){officialMessage(officialError(err),true);}
+ officialDraft.busy=false;renderOfficial();
+});
+document.getElementById('official-previews').addEventListener('click',e=>{
+ const b=e.target.closest('[data-official-remove]');if(!b||officialDraft.busy)return;
+ officialDraft.photos.splice(Number(b.dataset.officialRemove),1);renderOfficial();
+});
+document.getElementById('official-cancel').onclick=()=>{if(!officialDraft.busy){resetOfficial();officialMessage('');}};
+officialForm.addEventListener('submit',async e=>{
+ e.preventDefault();if(officialDraft.busy)return;
+ const body=document.getElementById('official-body').value.trim();
+ if(!body&&!officialDraft.photos.length){officialMessage(officialError(Error('invalid_fields')),true);return;}
+ officialDraft.busy=true;officialMessage('');renderOfficial();
+ try{
+  const ids=[];
+  for(const p of officialDraft.photos){
+   if(!p.id){const out=await call('admin_official_upload',{fileData:p.data,width:p.width,height:p.height});p.id=out.photo_id;}
+   ids.push(p.id);
+  }
+  const data={body,photo_ids:ids,pinned:document.getElementById('official-pin').checked};
+  if(officialDraft.id)await call('admin_official_edit',{...data,post_id:officialDraft.id});
+  else await call('admin_official_post',data);
+  const edited=!!officialDraft.id;resetOfficial();
+  officialMessage(edited?'Officieel bericht gewijzigd.':'Officieel bericht geplaatst.');
+  try{await load();}catch{officialMessage('Opgeslagen. Vernieuw de lijst om het bericht te bekijken.');}
+ }catch(err){officialMessage(officialError(err),true);}
+ officialDraft.busy=false;renderOfficial();
+});
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-official-edit],[data-official-pin],[data-official-delete]');if(!b)return;
+ const id=b.dataset.officialEdit||b.dataset.officialPin||b.dataset.officialDelete;
+ const p=officialPosts.find(x=>x.id===id);if(!p)return;
+ if(b.dataset.officialEdit){
+  if(officialDraft.busy)return;
+  if((officialDraft.id||document.getElementById('official-body').value.trim()||officialDraft.photos.length)&&!confirm('Het huidige concept vervangen door dit bericht?'))return;
+  officialDraft={id:p.id,photos:(p.photos||[]).map(ph=>({...ph})),busy:false};
+  document.getElementById('official-body').value=p.body.trim();
+  document.getElementById('official-pin').checked=!!p.pinned;
+  officialMessage('');renderOfficial();
+  document.getElementById('official-section').scrollIntoView({behavior:'smooth',block:'start'});
+  document.getElementById('official-body').focus({preventScroll:true});return;
+ }
+ if(b.dataset.officialDelete&&!confirm('Dit officiële bericht en alle reacties verwijderen?'))return;
+ b.disabled=true;
+ try{
+  if(b.dataset.officialDelete)await call('admin_official_delete',{post_id:id});
+  else await call('admin_official_pin',{post_id:id,pinned:!p.pinned});
+  if(officialDraft.id===id){
+   if(b.dataset.officialDelete)resetOfficial();
+   else document.getElementById('official-pin').checked=!p.pinned;
+  }
+  await load();
+ }catch(err){alert(officialError(err));b.disabled=false;}
 });
 })();
