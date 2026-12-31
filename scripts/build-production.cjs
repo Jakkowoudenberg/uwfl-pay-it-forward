@@ -125,6 +125,7 @@ for (const file of ['index.html', 'admin.html']) {
 }
 
 fs.copyFileSync(path.join(source, 'profile-photo.html'), path.join(out, 'profile-photo.html'));
+fs.writeFileSync(path.join(out, 'community-admin.html'), fs.readFileSync(path.join(source, 'community-admin.html'), 'utf8').replace(/(assets\/[^"?]+\.(?:js|css))"/g, '$1?v=' + version + '"'));
 const liveArtwork=true;
 fs.writeFileSync(path.join(out,'assets','artwork-mode.js'),'window.UWFL_ARTWORK_LIVE='+JSON.stringify(liveArtwork)+';');
 let redesigned=fs.readFileSync(path.join(source,'redesign.html'),'utf8');

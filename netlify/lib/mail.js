@@ -4,10 +4,10 @@ const { regionForCountry } = require('../../preview/assets/shipping-policy.js');
 // Existing, authorised UWFL mail service. Keep its established payload contract.
 // The external script owns the private destination addresses and translated templates.
 const SENDER = 'https://script.google.com/macros/s/AKfycbzWD7r75jPpEdAwyTjHHyGYB_WGApbLribkRIXhdchkjRF48W7TeeStunHldq1ybtKG/exec';
-async function notify(kind, row, payload) {
+async function notify(kind, row, payload, eventKey, loggedPayload) {
   try {
-    const key = kind + ':' + row.id;
-    const added = await db('uwfl_mail_log?on_conflict=event_key', { method:'POST', headers:{ Prefer:'resolution=ignore-duplicates,return=representation' }, body:JSON.stringify({ event_key:key, kind, record_id:row.id, payload, state:'queued' }) });
+    const key = eventKey || (kind + ':' + row.id);
+    const added = await db('uwfl_mail_log?on_conflict=event_key', { method:'POST', headers:{ Prefer:'resolution=ignore-duplicates,return=representation' }, body:JSON.stringify({ event_key:key, kind, record_id:row.id, payload:loggedPayload || payload, state:'queued' }) });
     if (!added.length) return 'previously_requested';
     const id = added[0].id;
     await db('uwfl_mail_log?id=eq.' + id + '&state=eq.queued', { method:'PATCH', body:JSON.stringify({ state:'sending', updated_at:new Date().toISOString() }) });
@@ -18,7 +18,9 @@ async function notify(kind, row, payload) {
       if (response.ok) {
         const raw = await response.text();
         let result; try { result = JSON.parse(raw); } catch {}
-        if (result?.ok === true || result?.success === true || ['success','ok'].includes(result?.status) || ['success','ok'].includes(raw.trim().toLowerCase())) state = 'accepted';
+        if (kind === 'community_activation') {
+            if (result?.ok === true && result?.kind === 'community_activation') state = 'accepted';
+          } else if (result?.ok === true || result?.success === true || ['success','ok'].includes(result?.status) || ['success','ok'].includes(raw.trim().toLowerCase())) state = 'accepted';
       }
     } catch { /* Ambiguous result: do not automatically send the same email twice. */ }
     await db('uwfl_mail_log?id=eq.' + id, { method:'PATCH', body:JSON.stringify({ state, updated_at:new Date().toISOString() }) });
