@@ -90,7 +90,22 @@ async function signedPhotos(ids) {
   return map;
 }
 
+async function dismissIntro(number) {
+  const rows = await db('community_accounts?participant_number=eq.' + number, { method:'PATCH', body:JSON.stringify({ intro_dismissed_at:new Date().toISOString() }) });
+  if (!rows[0]) fail(502, 'service_unavailable');
+  return { ok:true };
+}
+async function introPrompt(me) {
+  try {
+    const [own, accounts] = await Promise.all([
+      db('community_posts?select=id&participant_number=eq.' + me.number + '&limit=1'),
+      db('community_accounts?select=intro_dismissed_at&participant_number=eq.' + me.number)
+    ]);
+    return own.length === 0 && !!accounts[0] && !accounts[0].intro_dismissed_at;
+  } catch { return false; } // An optional welcome prompt must not prevent reading the feed.
+}
 async function feed(me) {
+  const showIntro = introPrompt(me);
   const posts = await db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,created_at&hidden=eq.false&order=created_at.desc&limit=50');
   const ids = posts.map(p => p.id);
   let comments = [], likes = [];
@@ -105,6 +120,7 @@ async function feed(me) {
   return {
     ok: true,
     me: { participant_number: me.number, name: me.name },
+    show_intro_prompt: await showIntro,
     posts: posts.map(p => {
       const postLikes = likes.filter(l => l.post_id === p.id);
       return {
@@ -157,7 +173,7 @@ async function uploadPhoto(event, me) {
 async function createPost(me, data) {
   if (await recentCount('community_posts', me.number, 10) >= 5) fail(429, 'rate_limited');
   const text = clean(data.body, MAX_POST, false);
-  const kind = data.kind === 'question' ? 'question' : 'post';
+  const kind = data.kind === 'question' || data.kind === 'intro' ? data.kind : 'post';
   let photoIds = Array.isArray(data.photo_ids) ? data.photo_ids.map(uuid) : [];
   photoIds = [...new Set(photoIds)];
   if (photoIds.length > MAX_PHOTOS) fail(400, 'too_many_photos');
@@ -169,6 +185,8 @@ async function createPost(me, data) {
   const saved = await db('community_posts', { method: 'POST', body: JSON.stringify({ participant_number: me.number, author_name: me.name, kind, body: text || ' ', photo_ids: photoIds }) });
   if (!saved[0]) fail(502, 'service_unavailable');
   if (photoIds.length) await db('community_photos?id=in.' + inList(photoIds), { method: 'PATCH', body: JSON.stringify({ post_id: saved[0].id }) });
+  // Keep the first-visit prompt closed even if the member later deletes this post.
+  try { await dismissIntro(me.number); } catch { /* The saved post already hides the prompt. */ }
   return { ok: true, id: saved[0].id };
 }
 
@@ -355,6 +373,7 @@ exports.handler = async event => {
     if (action === 'comment') return reply(200, await comment(me, data));
     if (action === 'report') return reply(200, await report(me, data));
     if (action === 'delete') return reply(200, await remove(me, data));
+    if (action === 'dismiss_intro') return reply(200, await dismissIntro(me.number));
     fail(400, 'invalid_action');
   } catch (error) {
     return reply(error.status || 502, { ok: false, error: error.status ? error.message : 'service_unavailable' });

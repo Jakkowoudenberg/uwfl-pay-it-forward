@@ -40,3 +40,8 @@ Limits: 3 activation/reset emails per participant per hour, 10 email requests pe
 While COMMUNITY_MAIL_READY=false, approved members log in with their participant number and registered email address. The UI hides activation and password-reset requests. Members who have already created a password log in using that password.
 
 Setting COMMUNITY_MAIL_READY=true and deploying switches both the server and the interface to password login. Number-and-email login is then disabled, and temporary email-based sessions end, so those members must activate their account by email.
+
+## Introductions
+
+Apply `supabase/migrations/20261231_uwfl_floorum_intro.sql` before deploying the introduction prompt.
+See `scripts/mail/FLOORUM-PARTICIPANT-MAIL.md` for the wording to add to the external participant welcome email.

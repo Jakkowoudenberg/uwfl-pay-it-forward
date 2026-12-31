@@ -46,15 +46,16 @@ function message({name,number,purpose,link}) {
   const action=reset?'Choose a new password':'Create your password';
   const instruction=reset?'Choose your new password here:':'Use the link below to activate your account and create your password:';
   const participant='Your participant number is #'+String(number).padStart(4,'0')+'. Once your password is saved, open the installed UWFL app and open Floorum and log in with your participant number or email address and your password.';
+  const invitation=reset?'':'After you activate your account, we’d love for you to open the installed UWFL app and briefly introduce yourself to the group in UWFL Floorum.';
   const expiry='This personal link works once and expires in 24 hours. Please do not share it with anyone.';
   const ignore='If you did not request this email, you can safely ignore it.';
-  const text=[greeting,intro,instruction+'\n'+link,participant,expiry,ignore,'Warm regards,\nUnited Wood Floor Layers'].join('\n\n');
+  const text=[greeting,intro,instruction+'\n'+link,participant,...(invitation?[invitation]:[]),expiry,ignore,'Warm regards,\nUnited Wood Floor Layers'].join('\n\n');
   const p=s=>'<p style="margin:0 0 16px">'+esc(s)+'</p>';
   const html='<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#24352b;max-width:560px">'+
     p(greeting)+p(intro)+p(instruction)+
     '<p style="margin:24px 0"><a href="'+esc(link)+'" style="display:inline-block;background:#243f30;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:bold">'+esc(action)+'</a></p>'+
     '<p style="margin:0 0 16px;font-size:13px;word-break:break-all"><a href="'+esc(link)+'">'+esc(link)+'</a></p>'+
-    p(participant)+p(expiry)+p(ignore)+'<p>Warm regards,<br>United Wood Floor Layers</p></div>';
+    p(participant)+(invitation?p(invitation):'')+p(expiry)+p(ignore)+'<p>Warm regards,<br>United Wood Floor Layers</p></div>';
   return {from_name:'United Wood Floor Layers',subject,text,html};
 }
 async function dispatch({registrationId,tokenId,ticket,origin,participantNumber}) {

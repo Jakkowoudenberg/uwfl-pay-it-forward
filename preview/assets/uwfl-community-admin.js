@@ -17,7 +17,7 @@ async function load(){
  const reportsFor=(postId,commentId)=>data.reports.filter(r=>(commentId?r.comment_id===commentId:r.post_id===postId&&!r.comment_id));
  document.getElementById('posts').innerHTML=data.posts.map(p=>{
   const reps=reportsFor(p.id);
-  return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> #'+String(p.participant_number).padStart(4,'0')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':'')+(p.hidden?' · <b>Verborgen</b>':'')+
+  return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> #'+String(p.participant_number).padStart(4,'0')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':p.kind==='intro'?' · Intro':'')+(p.hidden?' · <b>Verborgen</b>':'')+
   '<p>'+esc(p.body).replace(/\n/g,'<br>')+'</p><div class="ca-photos">'+(p.photos||[]).map(ph=>'<img src="'+esc(ph.url)+'" alt="">').join('')+'</div>'+
   reps.map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
   '<div class="ca-row"><button data-hide-post="'+esc(p.id)+'" data-hidden="'+(!p.hidden)+'">'+(p.hidden?'Weer tonen':'Verbergen')+'</button></div>'+
