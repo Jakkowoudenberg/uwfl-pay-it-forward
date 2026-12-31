@@ -313,7 +313,7 @@ function composer(){
  '<div class="uc-composer-actions"><button type="button" class="button secondary" data-uc-cancel>'+esc(t('cancel'))+'</button><button type="submit" class="button"'+(state.busy?' disabled':'')+'>'+esc(state.busy?t('posting'):t('publish'))+'</button></div></form>';
 }
 function commentView(c,postId){
- return '<div class="uc-comment">'+avatar(c.author.name)+'<div class="uc-comment-body"><strong>'+esc(c.author.name)+'</strong><p>'+nl(c.body)+'</p><div class="uc-meta"><time>'+esc(when(c.created_at))+'</time>'+
+ return '<div class="uc-comment">'+(c.official?'<img class="uc-avatar uc-official-logo" src="/assets/uwfl-logo.jpg" alt="">':avatar(c.author.name))+'<div class="uc-comment-body"><strong>'+esc(c.author.name)+'</strong>'+(c.official?' <span class="uc-tag uc-official-badge">✓ '+esc(t('official'))+'</span>':'')+'<p>'+nl(c.body)+'</p><div class="uc-meta"><time>'+esc(when(c.created_at))+'</time>'+
  (c.mine?'<button type="button" class="uc-link" data-uc-delete-comment="'+esc(c.id)+'">'+esc(t('remove'))+'</button>':'<button type="button" class="uc-link" data-uc-report-comment="'+esc(c.id)+'">'+esc(t('report'))+'</button>')+'</div></div></div>';
 }
 function postView(p){

@@ -12,6 +12,10 @@ const usage = `Usage:
   node scripts/floorum-post.mjs pin <id>
   node scripts/floorum-post.mjs unpin <id>
   node scripts/floorum-post.mjs delete <id>
+  node scripts/floorum-post.mjs show <postId>
+  node scripts/floorum-post.mjs comment <postId> "text"
+  node scripts/floorum-post.mjs comment-edit <commentId> "text"
+  node scripts/floorum-post.mjs comment-delete <commentId>
 
 Options:
   --text-file <path>   Read the text from a UTF-8 file
@@ -61,7 +65,7 @@ async function main() {
     else pos.push(a);
   }
   let command='create';
-  if(['list','edit','pin','unpin','delete','create'].includes(pos[0]))command=pos.shift();
+  if(['list','edit','pin','unpin','delete','create','show','comment','comment-edit','comment-delete'].includes(pos[0]))command=pos.shift();
   const base=local?'http://localhost:8797':'https://unitedwoodfloorlayers.com';
   let token;
   function credential(){
@@ -86,6 +90,31 @@ async function main() {
     return;
   }
   let id;
+  if(['show','comment','comment-edit','comment-delete'].includes(command)){
+    id=pos.shift();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||''))throw Error('A valid id is required');
+    if(pin!==undefined||clear)throw Error(usage);
+    if(command==='show'||command==='comment-delete'){
+      if(pos.length||textFile)throw Error(usage);
+      if(dry){console.log(JSON.stringify({dry_run:true,command,id}));return;}
+      const out=command==='show'
+        ? await call('admin_official_show',{post_id:id})
+        : await call('admin_official_comment_delete',{comment_id:id});
+      console.log(JSON.stringify(out,null,command==='show'?2:0));
+      return;
+    }
+    if(textFile&&pos.length)throw Error(usage);
+    if(!textFile&&pos.length!==1)throw Error(usage);
+    const text=(textFile?fs.readFileSync(textFile,'utf8'):pos[0]).trim();
+    if(!text)throw Error('Provide comment text');
+    if(text.length>1000)throw Error('Maximum 1000 characters');
+    if(dry){console.log(JSON.stringify({dry_run:true,command,id,text}));return;}
+    const out=command==='comment'
+      ? await call('admin_official_comment',{post_id:id,body:text})
+      : await call('admin_official_comment_edit',{comment_id:id,body:text});
+    console.log(JSON.stringify(out));
+    return;
+  }
   if(['edit','pin','unpin','delete'].includes(command)){
     id=pos.shift();
     if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(id||''))throw Error('A valid post id is required');

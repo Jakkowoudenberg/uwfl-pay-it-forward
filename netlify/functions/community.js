@@ -116,7 +116,7 @@ async function feed(me) {
   let comments = [], likes = [];
   if (ids.length) {
     [comments, likes] = await Promise.all([
-      db('community_comments?select=id,post_id,participant_number,author_name,body,created_at&hidden=eq.false&post_id=in.' + inList(ids) + '&order=created_at.asc&limit=2000'),
+      db('community_comments?select=id,post_id,participant_number,author_name,body,created_at,official,updated_at&hidden=eq.false&post_id=in.' + inList(ids) + '&order=created_at.asc&limit=2000'),
       db('community_likes?select=post_id,participant_number&post_id=in.' + inList(ids) + '&limit=20000')
     ]);
   }
@@ -138,8 +138,9 @@ async function feed(me) {
         liked: postLikes.some(l => l.participant_number === me.number),
         comments: comments.filter(c => c.post_id === p.id).map(c => ({
           id: c.id, body: c.body, created_at: c.created_at,
+          official: c.official === true, updated_at: c.updated_at || null,
           author: { name: c.author_name, participant_number: c.participant_number },
-          mine: c.participant_number === me.number
+          mine: c.official !== true && c.participant_number === me.number
         }))
       };
     })
@@ -193,7 +194,7 @@ async function createPost(me, data, event) {
   if (photoIds.length) await db('community_photos?id=in.' + inList(photoIds), { method: 'PATCH', body: JSON.stringify({ post_id: saved[0].id }) });
   // Keep the first-visit prompt closed even if the member later deletes this post.
   try { await dismissIntro(me.number); } catch { /* The saved post already hides the prompt. */ }
-  await push.queue({ kind: 'post', post_id: saved[0].id }, event);
+  await push.queue({ kind: 'post', post_id: saved[0].id, webhook: true }, event);
   return { ok: true, id: saved[0].id };
 }
 
@@ -240,7 +241,7 @@ async function comment(me, data, event) {
   const text = clean(data.body, MAX_COMMENT, true);
   await visiblePost(id);
   const saved = await db('community_comments', { method: 'POST', body: JSON.stringify({ post_id: id, participant_number: me.number, author_name: me.name, body: text }) });
-  await push.queue({ kind: 'comment', post_id: id, comment_author: me.number, comment_author_name: me.name, comment_body: text }, event);
+  await push.queue({ kind: 'comment', post_id: id, comment_id: saved[0]?.id, webhook: true, comment_author: me.number, comment_author_name: me.name, comment_body: text }, event);
   return { ok: true, id: saved[0]?.id };
 }
 
@@ -350,6 +351,63 @@ async function officialList() {
   const all = await adminList();
   return { ok:true, posts:all.posts.filter(p=>p.official).map(p=>({...p,comments:undefined})) };
 }
+async function showFloorumPost(data) {
+  const id = uuid(data.post_id);
+  const posts = await db('community_posts?select=id,participant_number,author_name,kind,body,photo_ids,hidden,created_at,official,pinned,updated_at&id=eq.' + id);
+  const p = posts[0];
+  if (!p) fail(404, 'not_found');
+  const comments = [];
+  for (let offset = 0; ; offset += 1000) {
+    const rows = await db('community_comments?select=id,post_id,participant_number,author_name,body,hidden,created_at,official,updated_at&post_id=eq.' + id + '&order=created_at.asc,id.asc&limit=1000&offset=' + offset);
+    comments.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  const photos = await signedPhotos(p.photo_ids || []);
+  return {
+    ok: true,
+    post: {
+      id: p.id, kind: p.kind, body: p.body, created_at: p.created_at, updated_at: p.updated_at || null,
+      official: p.official === true, pinned: p.pinned === true, hidden: p.hidden === true,
+      author: { name: p.author_name, participant_number: p.participant_number },
+      photos: (p.photo_ids || []).map(photo => photos.get(photo)).filter(Boolean)
+    },
+    comments: comments.map(c => ({
+      id: c.id, post_id: c.post_id, body: c.body, created_at: c.created_at, updated_at: c.updated_at || null,
+      official: c.official === true, hidden: c.hidden === true,
+      author: { name: c.author_name, participant_number: c.participant_number }
+    }))
+  };
+}
+
+async function officialComment(data, operation, event) {
+  if (operation === 'create') {
+    const postId = uuid(data.post_id);
+    const text = clean(data.body, MAX_COMMENT, true);
+    await visiblePost(postId);
+    const rows = await db('community_comments', {
+      method: 'POST',
+      body: JSON.stringify({ post_id: postId, participant_number: 0, author_name: 'United Wood Floor Layers', body: text, official: true })
+    });
+    if (!rows[0]) fail(502, 'service_unavailable');
+    await push.queue({ kind: 'comment', post_id: postId, comment_author: 0, comment_author_name: 'United Wood Floor Layers', comment_body: text }, event);
+    return { ok: true, id: rows[0].id, post_id: postId };
+  }
+  const id = uuid(data.comment_id);
+  const filter = 'community_comments?id=eq.' + id + '&official=eq.true&participant_number=eq.0';
+  let rows;
+  if (operation === 'edit') {
+    const text = clean(data.body, MAX_COMMENT, true);
+    rows = await db(filter, {
+      method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ body: text, updated_at: new Date().toISOString() })
+    });
+  } else if (operation === 'delete') {
+    rows = await db(filter, { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+  } else fail(400, 'invalid_action');
+  if (!rows[0]) fail(404, 'not_found');
+  return { ok: true, id: rows[0].id, post_id: rows[0].post_id };
+}
+
 async function officialAdmin(event, action) {
   const token = event.headers?.['x-uwfl-floorum-token'] || event.headers?.['X-UWFL-Floorum-Token'];
   if (token === undefined) {
@@ -360,7 +418,7 @@ async function officialAdmin(event, action) {
     return;
   }
   const expected = process.env.UWFL_FLOORUM_ADMIN_TOKEN || '';
-  const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin'];
+  const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin','admin_official_show','admin_official_comment','admin_official_comment_edit','admin_official_comment_delete'];
   if (!expected || expected.length < 32 || typeof token !== 'string' ||
       !crypto.timingSafeEqual(crypto.createHash('sha256').update(token).digest(), crypto.createHash('sha256').update(expected).digest())) {
     limit(event,20,'admin-failure');
@@ -411,13 +469,20 @@ exports.handler = async event => {
       await officialAdmin(event, action);
       const data = event.httpMethod === 'GET' ? {} : body(event);
       const audited = async (result, target) => {
-        if (!['admin_list','admin_official_list','admin_participant'].includes(action) && event.uwflActor) {
+        if (!['admin_list','admin_official_list','admin_official_show','admin_participant'].includes(action) && event.uwflActor) {
           await require('../lib/admin-staff').audit(event.uwflActor, 'community:' + action, target ?? data.post_id ?? data.comment_id ?? data.report_id ?? data.participant_number ?? null, {});
         }
         return result;
       };
       if (action === 'admin_list') return audited(reply(200, await adminList()));
       if (action === 'admin_official_list') return audited(reply(200, await officialList()));
+      if (action === 'admin_official_show') return audited(reply(200, await showFloorumPost(data)));
+      if (action === 'admin_official_comment') {
+        const result = await officialComment(data, 'create', event);
+        return audited(reply(200, result), result.id);
+      }
+      if (action === 'admin_official_comment_edit') return audited(reply(200, await officialComment(data, 'edit', event)));
+      if (action === 'admin_official_comment_delete') return audited(reply(200, await officialComment(data, 'delete', event)));
       if (action === 'admin_official_upload') return audited(reply(200, await uploadPhoto(event, { number:0 })));
       if (action === 'admin_official_post') {
         const posted = await saveOfficial(data, false);
