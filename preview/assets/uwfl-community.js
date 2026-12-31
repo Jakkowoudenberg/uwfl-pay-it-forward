@@ -14,6 +14,11 @@ const KEY='uwfl_community_session';
 const LANGS=['nl','en','de','fr','es','it','pt','pl'];
 // order: nl, en, de, fr, es, it, pt, pl
 const C={
+ fallbackIntro:['Log in met je deelnemersnummer en het e-mailadres van je inschrijving om berichten te lezen en te plaatsen.','Log in with your participant number and the email address of your registration to read and share posts.','Melde dich mit deiner Teilnehmernummer und der E-Mail-Adresse deiner Anmeldung an, um Beiträge zu lesen und zu teilen.','Connectez-vous avec votre numéro de participant et l’adresse e-mail de votre inscription pour lire et publier des messages.','Inicia sesión con tu número de participante y el correo de tu inscripción para leer y publicar mensajes.','Accedi con il tuo numero di partecipante e l’e-mail della tua iscrizione per leggere e pubblicare messaggi.','Entre com o seu número de participante e o e-mail da sua inscrição para ler e publicar mensagens.','Zaloguj się numerem uczestnika i adresem e-mail z rejestracji, aby czytać i dodawać posty.'],
+ fallbackFailed:["Inloggen lukt niet. Het e-mailadres komt niet overeen of staat nog niet bij UWFL geregistreerd. Controleer je gegevens of neem contact op met UWFL om je toegang tot de community te activeren.", "We could not log you in. The email address doesn't match or is not on file with UWFL yet. Please check your details, or contact UWFL to activate your community access.", "Anmeldung fehlgeschlagen. Die E-Mail-Adresse stimmt nicht überein oder ist bei UWFL noch nicht hinterlegt. Prüfe deine Angaben oder kontaktiere UWFL, um deinen Zugang zur Community zu aktivieren.", "Connexion impossible. L’adresse e-mail ne correspond pas ou n’est pas encore enregistrée auprès d’UWFL. Vérifiez vos informations ou contactez UWFL pour activer votre accès à la communauté.", "No se pudo iniciar sesión. El correo no coincide o UWFL aún no lo tiene registrado. Revisa tus datos o contacta con UWFL para activar tu acceso a la comunidad.", "Accesso non riuscito. L’indirizzo e-mail non corrisponde o non è ancora registrato presso UWFL. Controlla i tuoi dati o contatta UWFL per attivare l’accesso alla community.", "Não foi possível entrar. O e-mail não corresponde ou ainda não está registado na UWFL. Verifique os seus dados ou contacte a UWFL para ativar o seu acesso à comunidade.", "Logowanie nie powiodło się. Adres e-mail nie pasuje lub nie jest jeszcze zarejestrowany w UWFL. Sprawdź dane lub skontaktuj się z UWFL, aby aktywować dostęp do społeczności."],
+ usePassword:["Ik heb al een wachtwoord", "I already have a password", "Ich habe bereits ein Passwort", "J’ai déjà un mot de passe", "Ya tengo una contraseña", "Ho già una password", "Já tenho uma palavra-passe", "Mam już hasło"],
+ useEmail:["Inloggen met deelnemersnummer en e-mailadres", "Log in with participant number and email address", "Mit Teilnehmernummer und E-Mail-Adresse anmelden", "Se connecter avec le numéro de participant et l’e-mail", "Iniciar sesión con número de participante y correo", "Accedi con numero di partecipante ed e-mail", "Entrar com número de participante e e-mail", "Zaloguj się numerem uczestnika i adresem e-mail"],
+ authRetry:["Opnieuw proberen", "Try again", "Erneut versuchen", "Réessayer", "Intentar de nuevo", "Riprova", "Tentar novamente", "Spróbuj ponownie"],
  floorumSubtitle:["De community voor UWFL-deelnemers", "the community for UWFL participants", "Die Community für UWFL-Teilnehmende", "La communauté des participants UWFL", "La comunidad para participantes de UWFL", "La community per i partecipanti UWFL", "A comunidade para participantes da UWFL", "Społeczność uczestników UWFL"],
  gateIntro:["Meld je aan met je deelnemersnummer of e-mailadres en je wachtwoord om berichten te lezen en te plaatsen.", "Log in with your participant number or email address and your password to read and share posts.", "Melde dich mit deiner Teilnehmernummer oder E-Mail-Adresse und deinem Passwort an, um Beiträge zu lesen und zu teilen.", "Connectez-vous avec votre numéro de participant ou votre adresse e-mail et votre mot de passe pour lire et publier des messages.", "Inicia sesión con tu número de participante o correo electrónico y tu contraseña para leer y publicar mensajes.", "Accedi con il tuo numero di partecipante o indirizzo e-mail e la tua password per leggere e pubblicare messaggi.", "Entre com o seu número de participante ou e-mail e a sua palavra-passe para ler e publicar mensagens.", "Zaloguj się numerem uczestnika lub adresem e-mail i hasłem, aby czytać i dodawać posty."],
  loginFailed:["Inloggen lukt niet. Controleer je deelnemersnummer of e-mailadres en je wachtwoord.", "We could not log you in. Please check your participant number or email address and your password.", "Anmeldung fehlgeschlagen. Bitte prüfe deine Teilnehmernummer oder E-Mail-Adresse und dein Passwort.", "Connexion impossible. Vérifiez votre numéro de participant ou votre adresse e-mail et votre mot de passe.", "No se pudo iniciar sesión. Revisa tu número de participante o correo electrónico y tu contraseña.", "Accesso non riuscito. Controlla il numero di partecipante o l’indirizzo e-mail e la password.", "Não foi possível entrar. Verifique o seu número de participante ou e-mail e a sua palavra-passe.", "Nie udało się zalogować. Sprawdź numer uczestnika lub adres e-mail oraz hasło."],
@@ -175,8 +180,30 @@ function authHeader(intro){
 function authEnd(){return '<p class="uc-directory-link"><a href="#people" data-uc-directory>'+esc(t('directory'))+' ↗</a></p></section></div>';}
 function authAlert(){return state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p></div>':'';}
 function contactHint(){return '<div class="uc-contact-hint"><p>'+esc(t('contactHint'))+'</p>'+contactLink()+'</div>';}
+let mailReady=null,authConfigStarted=false;
+function loadAuthConfig(){
+ if(authConfigStarted)return;
+ authConfigStarted=true;
+ call('auth_config',{},false).then(out=>{mailReady=out.password_login===true;})
+ .catch(()=>{mailReady='error';}).finally(()=>paint());
+}
 function gate(){
  const disabled=state.busy?' disabled':'';
+ if(mailReady===null)loadAuthConfig();
+ if(mailReady===null||mailReady==='error'){
+  return authHeader('')+(mailReady==='error'
+   ? '<p class="uc-error" role="alert">'+esc(t('error'))+'</p><button type="button" class="button" data-uc-auth="retry">'+esc(t('authRetry'))+'</button>'
+   : '<p class="uc-loading" role="status">'+esc(t('loading'))+'</p>')+contactHint()+authEnd();
+ }
+ if(!mailReady&&authView!=='password'){
+  return authHeader(t('fallbackIntro'))+
+   '<form id="uc-email-login" class="uc-form" novalidate><label>'+esc(t('number'))+'<input name="number" inputmode="numeric" autocomplete="off" required maxlength="10" placeholder="#0000" value="'+esc(authFields.number)+'"></label>'+
+   '<label>'+esc(t('email'))+'<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(authFields.email)+'"></label>'+
+   (state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p>'+contactLink()+'</div>':'')+
+   '<button class="button" type="submit"'+disabled+'>'+esc(t('login'))+'</button></form>'+
+   '<div class="uc-auth-links"><button type="button" class="uc-link" data-uc-auth="password">'+esc(t('usePassword'))+'</button></div>'+
+   (state.error?'':contactHint())+authEnd();
+ }
  if(authView==='request'||authView==='forgot'){
   const title=authView==='forgot'?t('forgot'):t('activateTitle');
   return authHeader('')+'<h2 class="uc-auth-title">'+esc(title)+'</h2><p class="uc-lead">'+esc(t('requestIntro'))+'</p>'+
@@ -191,8 +218,10 @@ function gate(){
  '<form id="uc-login" class="uc-form" novalidate><label>'+esc(t('identifier'))+'<input name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(authFields.identifier)+'"></label>'+
  '<label>'+esc(t('password'))+'<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>'+
  authAlert()+'<button class="button" type="submit"'+disabled+'>'+esc(t('login'))+'</button></form>'+
- '<div class="uc-auth-links"><button type="button" class="uc-link" data-uc-auth="request">'+esc(t('firstTime'))+'</button>'+
- '<button type="button" class="uc-link" data-uc-auth="forgot">'+esc(t('forgot'))+'</button></div>'+
+ '<div class="uc-auth-links">'+(mailReady
+   ? '<button type="button" class="uc-link" data-uc-auth="request">'+esc(t('firstTime'))+'</button>'+
+     '<button type="button" class="uc-link" data-uc-auth="forgot">'+esc(t('forgot'))+'</button>'
+   : '<button type="button" class="uc-link" data-uc-auth="login">'+esc(t('useEmail'))+'</button>')+'</div>'+
  contactHint()+authEnd();
 }
 function activationView(){
@@ -337,6 +366,15 @@ async function compress(file){
 
 document.addEventListener('submit',async e=>{
  const f=e.target;
+ if(f.id==='uc-email-login'){
+  e.preventDefault();if(state.busy||!appMode||mailReady!==false)return;
+  const number=f.elements.number.value.trim(),email=f.elements.email.value.trim();
+  authFields.number=number;authFields.email=email;
+  state.busy=true;state.error='';f.querySelector('button[type=submit]').disabled=true;
+  try{const out=await call('login_email',{participant_number:number,email},false);token=out.token;try{localStorage.setItem(KEY,token);}catch{}state.status='loading';state.busy=false;await loadFeed();return;}
+  catch(err){state.error=err.code==='rate_limited'?t('authLimited'):(!err.code||['service_unavailable','error'].includes(err.code))?t('error'):t('fallbackFailed');}
+  state.busy=false;paint();return;
+ }
  if(f.id==='uc-login'){
   e.preventDefault();if(state.busy||!appMode)return;
   const identifier=f.elements.identifier.value.trim(),password=f.elements.password.value;
@@ -529,14 +567,15 @@ window.addEventListener('load',()=>{
 document.addEventListener('input',e=>{
  const el=e.target;
  if(el.matches?.('#uc-login [name=identifier]'))authFields.identifier=el.value;
- if(el.matches?.('#uc-request [name=number]'))authFields.number=el.value;
- if(el.matches?.('#uc-request [name=email]'))authFields.email=el.value;
+ if(el.matches?.('#uc-request [name=number],#uc-email-login [name=number]'))authFields.number=el.value;
+ if(el.matches?.('#uc-request [name=email],#uc-email-login [name=email]'))authFields.email=el.value;
 });
 document.addEventListener('click',e=>{
  const b=e.target.closest?.('[data-uc-auth]');if(!b)return;
  e.preventDefault();if(state.busy)return;
  const view=b.getAttribute('data-uc-auth');
  state.error='';authSent=false;
+ if(view==='retry'){mailReady=null;authConfigStarted=false;paint();return;}
  if(view==='close'){
   activation=null;saveActivation();authView='login';token=storedSession();
   if(appMode&&token){loadFeed();return;}

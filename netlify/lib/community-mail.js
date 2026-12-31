@@ -64,4 +64,5 @@ async function dispatch({registrationId,tokenId,ticket,origin,participantNumber}
     type:'community_activation',ticket,origin
   },'community_activation:'+tokenId,{participant_number:participantNumber});
 }
-module.exports={LIVE,originFor,allowedRecipient,encrypt,decrypt,esc,message,dispatch,COMMUNITY_MAIL_READY};
+function passwordMode(){return COMMUNITY_MAIL_READY || !!module.exports.testEnabled;}
+module.exports={passwordMode,LIVE,originFor,allowedRecipient,encrypt,decrypt,esc,message,dispatch,COMMUNITY_MAIL_READY};

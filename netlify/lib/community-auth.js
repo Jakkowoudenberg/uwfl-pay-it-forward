@@ -140,6 +140,37 @@ function create({sign,cleanName}) {
     return session(row,row.session_version);
   }
 
+  async function fallbackLogin(event) {
+    if(mail.passwordMode())fail(403,'credentials_mismatch');
+    const data=body(event);
+    await enforce('login-ip',ip(event),30,900);
+    const number=numberOf(data.participant_number);
+    const supplied=typeof data.email==='string'?normalize(data.email):'';
+    await enforce('login-account',number||'invalid',10,900,number);
+    const row=number?await lookup(number):null;
+    const stored=normalize(row?.email);
+    const matches=crypto.timingSafeEqual(crypto.createHash('sha256').update(stored).digest(),crypto.createHash('sha256').update(supplied).digest());
+    if(!row || row.status!=='approved' || !stored || !validEmail(supplied) || !matches)fail(403,'credentials_mismatch');
+
+    // Private community account: email and status changes revoke this session as well.
+    if(!row.session_version) {
+      try {
+        await core.db('community_accounts?on_conflict=participant_number',{
+          method:'POST',
+          headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+          body:JSON.stringify({participant_number:number,registration_id:row.registration_id})
+        });
+      } catch(error) { if(!(error instanceof SyntaxError))throw error; }
+    }
+    const current=await lookup(number);
+    if(!current || current.status!=='approved' || normalize(current.email)!==stored ||
+       current.registration_id!==row.registration_id || !current.session_version)fail(403,'credentials_mismatch');
+    // Members who already have a password must use that password.
+    if(current.password_hash)fail(403,'credentials_mismatch');
+    if(row.session_version && current.session_version!==row.session_version)fail(403,'credentials_mismatch');
+    return session(current,'fallback:'+current.session_version);
+  }
+
   async function login(event) {
     const data=body(event);
     await enforce('login-ip',ip(event),30,900);
@@ -194,6 +225,6 @@ function create({sign,cleanName}) {
     if(!result)fail(404,'not_found');
     return {ok:true};
   }
-  return {requestLink,checkLink,setPassword,login,claimMail,adminReset};
+  return {requestLink,checkLink,setPassword,login,fallbackLogin,claimMail,adminReset};
 }
 module.exports={create,lookup,rpc,hashPassword,checkPassword};

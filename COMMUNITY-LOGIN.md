@@ -20,8 +20,7 @@ a single-use ticket, so the public Apps Script endpoint cannot be used to send a
 No new mail provider or hosting secret is required.
 
 Until that extension is installed, `COMMUNITY_MAIL_READY` in `netlify/lib/community-mail.js`
-remains false and no activation mail is sent. Do not release the community to members before
-enabling it and verifying delivery.
+remains false and no activation mail is sent. The temporary login described below is used during this period.
 
 Live links open `https://unitedwoodfloorlayers.com/#people&activate=…`.
 Deploy previews use their own URL. Preview and local environments send activation mail only
@@ -35,3 +34,9 @@ in the installed app.
 
 Limits: 3 activation/reset emails per participant per hour, 10 email requests per IP per hour,
 10 login attempts per account per 15 minutes, and 30 login attempts per IP per 15 minutes.
+
+## Temporary login before activation mail is available
+
+While COMMUNITY_MAIL_READY=false, approved members log in with their participant number and registered email address. The UI hides activation and password-reset requests. Members who have already created a password log in using that password.
+
+Setting COMMUNITY_MAIL_READY=true and deploying switches both the server and the interface to password login. Number-and-email login is then disabled, and temporary email-based sessions end, so those members must activate their account by email.

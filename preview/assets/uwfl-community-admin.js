@@ -88,9 +88,9 @@ document.getElementById('participant-result').addEventListener('submit',async e=
  try{
   const out=await call('admin_set_email',{participant_number:p.participant_number,email,previous_email:p.email});
   showParticipant(out.participant);
-  participantMessage(p.email.toLowerCase()!==email.toLowerCase()||!out.participant.password_set
-   ? (out.participant.password_set?'Opgeslagen. Het wachtwoord blijft hetzelfde; bestaande sessies zijn beëindigd.':'Opgeslagen. De deelnemer kan via dit e-mailadres een activatielink aanvragen.')
-   : 'Opgeslagen. Het e-mailadres is ongewijzigd.');
+  participantMessage(!out.password_login
+   ? (out.participant.password_set?'Opgeslagen. De deelnemer logt in met het bestaande wachtwoord.'+(p.email.toLowerCase()!==email.toLowerCase()?' Bestaande sessies zijn beëindigd.':''):'Opgeslagen. De deelnemer kan nu inloggen op UWFL Floorum met het deelnemersnummer en dit e-mailadres.')
+   : (out.participant.password_set?(p.email.toLowerCase()!==email.toLowerCase()?'Opgeslagen. Het wachtwoord blijft hetzelfde; bestaande sessies zijn beëindigd.':'Opgeslagen. Het e-mailadres is ongewijzigd.'):'Opgeslagen. De deelnemer kan via dit e-mailadres een activatielink aanvragen.'));
  }catch(err){participantMessage(participantError(err),true);b.disabled=false;}
 });
 })();

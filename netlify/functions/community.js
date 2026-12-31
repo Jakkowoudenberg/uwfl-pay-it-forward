@@ -13,6 +13,7 @@ async function db(path, options = {}) {
 }
 
 const authLib = require('../lib/community-auth');
+const communityMail = require('../lib/community-mail');
 const SESSION_HOURS = 24 * 90;
 const MAX_POST = 2000, MAX_COMMENT = 1000, MAX_REASON = 500, MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
@@ -49,7 +50,9 @@ async function member(event) {
   if (!session) fail(401, 'login_required');
   const number = session.n;
   const row = await authLib.lookup(number);
-  if (!row || row.status !== 'approved' || !row.password_hash || row.session_version !== session.v) fail(401, 'login_required');
+  const passwordSession = !!row?.password_hash && row.session_version === session.v;
+  const fallbackSession = !communityMail.passwordMode() && !!row?.session_version && !row.password_hash && session.v === 'fallback:' + row.session_version;
+  if (!row || row.status !== 'approved' || (!passwordSession && !fallbackSession)) fail(401, 'login_required');
   const stored = String(row.email || '').trim().toLowerCase();
   // Changing the email, password or approval status ends existing sessions.
   if (!stored || session.e !== emailTag(stored)) fail(401, 'login_required');
@@ -292,7 +295,7 @@ async function adminParticipant(data) {
   if (!rows[0]) fail(404, 'not_found');
   const r = rows[0];
   const account = await authLib.lookup(number);
-  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '', password_set: !!account?.password_hash } };
+  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '', password_set: !!account?.password_hash }, password_login: communityMail.passwordMode() };
 }
 async function adminSetEmail(data) {
   const number = adminNumber(data.participant_number);
@@ -334,6 +337,8 @@ exports.handler = async event => {
       }
       fail(400, 'invalid_action');
     }
+    if (action === 'auth_config') return reply(200, { ok: true, password_login: communityMail.passwordMode() });
+    if (action === 'login_email') return reply(200, await auth.fallbackLogin(event));
     if (action === 'login') return reply(200, await auth.login(event));
     if (action === 'request_activation') return reply(200, await auth.requestLink(event));
     if (action === 'check_activation') return reply(200, await auth.checkLink(event));
