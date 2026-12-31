@@ -14,6 +14,7 @@ async function db(path, options = {}) {
 
 const authLib = require('../lib/community-auth');
 const communityMail = require('../lib/community-mail');
+const push = require('../lib/push');
 const SESSION_HOURS = 24 * 90;
 const MAX_POST = 2000, MAX_COMMENT = 1000, MAX_REASON = 500, MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
@@ -175,7 +176,7 @@ async function uploadPhoto(event, me) {
   return { ok: true, photo_id: saved[0].id, bytes: bytes.length };
 }
 
-async function createPost(me, data) {
+async function createPost(me, data, event) {
   if (await recentCount('community_posts', me.number, 10) >= 5) fail(429, 'rate_limited');
   const text = clean(data.body, MAX_POST, false);
   const kind = data.kind === 'question' || data.kind === 'intro' ? data.kind : 'post';
@@ -192,6 +193,7 @@ async function createPost(me, data) {
   if (photoIds.length) await db('community_photos?id=in.' + inList(photoIds), { method: 'PATCH', body: JSON.stringify({ post_id: saved[0].id }) });
   // Keep the first-visit prompt closed even if the member later deletes this post.
   try { await dismissIntro(me.number); } catch { /* The saved post already hides the prompt. */ }
+  await push.queue({ kind: 'post', post_id: saved[0].id }, event);
   return { ok: true, id: saved[0].id };
 }
 
@@ -232,12 +234,13 @@ async function likers(data) {
   return { ok: true, post_id: id, likers: numbers.map(n => ({ name: names.get(n) || cleanName(''), participant_number: n })) };
 }
 
-async function comment(me, data) {
+async function comment(me, data, event) {
   if (await recentCount('community_comments', me.number, 10) >= 20) fail(429, 'rate_limited');
   const id = uuid(data.post_id);
   const text = clean(data.body, MAX_COMMENT, true);
   await visiblePost(id);
   const saved = await db('community_comments', { method: 'POST', body: JSON.stringify({ post_id: id, participant_number: me.number, author_name: me.name, body: text }) });
+  await push.queue({ kind: 'comment', post_id: id, comment_author: me.number, comment_author_name: me.name, comment_body: text }, event);
   return { ok: true, id: saved[0]?.id };
 }
 
@@ -416,7 +419,11 @@ exports.handler = async event => {
       if (action === 'admin_list') return audited(reply(200, await adminList()));
       if (action === 'admin_official_list') return audited(reply(200, await officialList()));
       if (action === 'admin_official_upload') return audited(reply(200, await uploadPhoto(event, { number:0 })));
-      if (action === 'admin_official_post') return audited(reply(200, await saveOfficial(data, false)));
+      if (action === 'admin_official_post') {
+        const posted = await saveOfficial(data, false);
+        await push.queue({ kind: 'official', post_id: posted.id }, event);
+        return audited(reply(200, posted));
+      }
       if (action === 'admin_official_edit') return audited(reply(200, await saveOfficial(data, true)));
       if (action === 'admin_official_pin') {
         if (typeof data.pinned !== 'boolean') fail(400, 'invalid_fields');
@@ -451,10 +458,14 @@ exports.handler = async event => {
     if (action === 'feed') return reply(200, await feed(me));
     const data = body(event);
     if (action === 'upload') return reply(200, await uploadPhoto(event, me));
-    if (action === 'post') return reply(200, await createPost(me, data));
+    if (action === 'push_config') return reply(200, { ok: true, configured: push.configured(), publicKey: push.publicKey() });
+    if (action === 'push_status') return reply(200, await push.hasSubscription(me.number, data.endpoint));
+    if (action === 'push_subscribe') return reply(200, await push.saveSubscription(me.number, data.subscription, event.headers?.['user-agent']));
+    if (action === 'push_unsubscribe') return reply(200, await push.removeSubscription(me.number, data.endpoint));
+    if (action === 'post') return reply(200, await createPost(me, data, event));
     if (action === 'like') return reply(200, await like(me, data));
     if (action === 'likers') return reply(200, await likers(data));
-    if (action === 'comment') return reply(200, await comment(me, data));
+    if (action === 'comment') return reply(200, await comment(me, data, event));
     if (action === 'report') return reply(200, await report(me, data));
     if (action === 'delete') return reply(200, await remove(me, data));
     if (action === 'dismiss_intro') return reply(200, await dismissIntro(me.number));

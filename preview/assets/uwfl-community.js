@@ -16,6 +16,11 @@ const LANGS=['nl','en','de','fr','es','it','pt','pl'];
 const C={
  loginTabFirst:["Eerste keer? Deelnemersnummer + e-mail","First time? Participant number + email","Zum ersten Mal? Teilnehmernummer + E-Mail","Première fois ? Numéro de participant + e-mail","¿Primera vez? Número de participante + correo","Prima volta? Numero partecipante + email","Primeira vez? Número de participante + e-mail","Pierwszy raz? Numer uczestnika + e-mail"],
  loginTabBack:["Al eerder ingelogd? Deelnemersnummer + wachtwoord","Logged in before? Participant number + password","Schon einmal angemeldet? Teilnehmernummer + Passwort","Déjà connecté ? Numéro de participant + mot de passe","¿Ya iniciaste sesión antes? Número de participante + contraseña","Hai già effettuato l’accesso? Numero partecipante + password","Já entrou antes? Número de participante + palavra-passe","Logowałeś się wcześniej? Numer uczestnika + hasło"],
+ pushTurnOn:["Meldingen aanzetten","Turn on notifications","Benachrichtigungen einschalten","Activer les notifications","Activar notificaciones","Attiva le notifiche","Ativar notificações","Włącz powiadomienia"],
+ pushOn:["Meldingen staan aan","Notifications are on","Benachrichtigungen sind an","Les notifications sont activées","Las notificaciones están activadas","Le notifiche sono attive","As notificações estão ativadas","Powiadomienia są włączone"],
+ pushOff:["Meldingen uitzetten","Turn off notifications","Benachrichtigungen ausschalten","Désactiver les notifications","Desactivar notificaciones","Disattiva le notifiche","Desativar notificações","Wyłącz powiadomienia"],
+ pushUnsupported:["Meldingen werken hier niet. Op een iPhone: installeer de app op het beginscherm (iOS 16.4 of nieuwer) en zet meldingen daar aan.","Notifications are not available here. On iPhone, install the app on the Home Screen (iOS 16.4 or later) and turn notifications on there.","Benachrichtigungen sind hier nicht verfügbar. Auf dem iPhone: App zum Home-Bildschirm hinzufügen (iOS 16.4 oder neuer) und dort einschalten.","Les notifications ne sont pas disponibles ici. Sur iPhone, installez l’app sur l’écran d’accueil (iOS 16.4 ou plus récent) et activez-les là.","Las notificaciones no están disponibles aquí. En iPhone, instala la app en la pantalla de inicio (iOS 16.4 o posterior) y actívalas allí.","Le notifiche non sono disponibili qui. Su iPhone, installa l’app nella schermata Home (iOS 16.4 o successivo) e attivale lì.","As notificações não estão disponíveis aqui. No iPhone, instale a app no ecrã principal (iOS 16.4 ou posterior) e ative-as lá.","Powiadomienia nie są tu dostępne. Na iPhonie zainstaluj aplikację na ekranie początkowym (iOS 16.4 lub nowszy) i włącz je tam."],
+ pushDenied:["Meldingen zijn geblokkeerd in de browserinstellingen.","Notifications are blocked in the browser settings.","Benachrichtigungen sind in den Browsereinstellungen blockiert.","Les notifications sont bloquées dans les réglages du navigateur.","Las notificaciones están bloqueadas en los ajustes del navegador.","Le notifiche sono bloccate nelle impostazioni del browser.","As notificações estão bloqueadas nas definições do navegador.","Powiadomienia są zablokowane w ustawieniach przeglądarki."],
  official:["Officieel · UWFL","Official · UWFL","Offiziell · UWFL","Officiel · UWFL","Oficial · UWFL","Ufficiale · UWFL","Oficial · UWFL","Oficjalne · UWFL"],
  pinned:["Vastgezet","Pinned","Angepinnt","Épinglé","Fijado","In evidenza","Fixado","Przypięte"],
  edited:["bewerkt","edited","bearbeitet","modifié","editado","modificato","editado","edytowano"],
@@ -173,7 +178,7 @@ async function loadFeed(){
  if(!appMode){paint();return;}
  if(!token){state.status='guest';paint();return;}
  state.status=state.feed?'ready':'loading';paint();
- try{state.feed=await call('feed');state.status='ready';state.error='';}
+ try{state.feed=await call('feed');state.status='ready';state.error='';await refreshPushState();paint();setTimeout(focusPushPost,0);}
  catch(err){if(!token){state.status='guest';state.error=message(err);}else{state.status='error';state.error=message(err);}}
  paint();
 }
@@ -323,6 +328,67 @@ function postView(p){
  ((state.openComments.has(p.id)||p.comments.length)?'<div class="uc-comments">'+p.comments.map(c=>commentView(c,p.id)).join('')+'<form class="uc-comment-form" data-uc-comment-form="'+esc(p.id)+'"><input name="body" maxlength="1000" placeholder="'+esc(t('commentPlaceholder'))+'" autocomplete="off" required><button class="button" type="submit">'+esc(t('send'))+'</button></form></div>':'')+
  '</article>';
 }
+
+let pushState={supported:false,subscribed:false,busy:false,message:''};
+function pushSupported(){
+ return !!(window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window);
+}
+function pushControls(){
+ if(state.status!=='ready')return '';
+ if(!pushSupported())return '<p class="uc-push-hint">'+esc(t('pushUnsupported'))+'</p>';
+ if(pushState.subscribed)return '<div class="uc-push"><span>'+esc(t('pushOn'))+'</span> <button type="button" class="uc-link" data-uc-push="off"'+(pushState.busy?' disabled':'')+'>'+esc(t('pushOff'))+'</button>'+(pushState.message?'<p class="uc-push-hint">'+esc(pushState.message)+'</p>':'')+'</div>';
+ return '<div class="uc-push"><button type="button" class="button" data-uc-push="on"'+(pushState.busy?' disabled':'')+'>'+esc(t('pushTurnOn'))+'</button>'+(pushState.message?'<p class="uc-push-hint">'+esc(pushState.message)+'</p>':'')+'</div>';
+}
+function b64ToUint8(base64){
+ const padding='='.repeat((4-base64.length%4)%4);
+ const raw=atob((base64+padding).replace(/-/g,'+').replace(/_/g,'/'));
+ return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));
+}
+async function refreshPushState(){
+ pushState.supported=pushSupported();
+ if(!pushState.supported||!token)return;
+ try{
+  const reg=await navigator.serviceWorker.getRegistration();
+  if(!reg){pushState.subscribed=false;return;}
+  const sub=await reg.pushManager.getSubscription();
+  if(!sub){pushState.subscribed=false;return;}
+  const out=await call('push_status',{endpoint:sub.endpoint});
+  pushState.subscribed=!!out.subscribed;
+ }catch{pushState.subscribed=false;}
+}
+async function enablePush(){
+ pushState.busy=true;pushState.message='';paint();
+ try{
+  const permission=await Notification.requestPermission();
+  if(permission!=='granted'){pushState.message=t('pushDenied');return;}
+  const cfg=await call('push_config',{});
+  if(!cfg.configured||!cfg.publicKey)throw Error('push');
+  const reg=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+  await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToUint8(cfg.publicKey)});
+  await call('push_subscribe',{subscription:sub.toJSON()});
+  pushState.subscribed=true;
+ }catch(err){pushState.message=t('error');}
+ finally{pushState.busy=false;paint();}
+}
+async function disablePush(){
+ pushState.busy=true;pushState.message='';paint();
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  const sub=await reg.pushManager.getSubscription();
+  if(sub){await call('push_unsubscribe',{endpoint:sub.endpoint});await sub.unsubscribe();}
+  pushState.subscribed=false;
+ }catch{pushState.message=t('error');}
+ finally{pushState.busy=false;paint();}
+}
+function focusPushPost(){
+ const id=new URLSearchParams(location.search).get('floorum_post');
+ if(!id||!/^[0-9a-f-]{36}$/i.test(id))return;
+ const el=document.querySelector('[data-post="'+id+'"]');
+ if(el){el.scrollIntoView({block:'center'});el.classList.add('uc-post-target');}
+}
+
 function feedView(){
  if(state.status==='loading')return '<div class="shell uc"><p class="uc-loading" role="status">'+esc(t('loading'))+'</p></div>';
  if(state.status==='error')return '<div class="shell uc"><p class="uc-error" role="alert">'+esc(state.error)+'</p><button class="button" data-uc-reload>'+esc(t('loading'))+'</button></div>';
@@ -330,6 +396,7 @@ function feedView(){
  const posts=(state.feed?.posts||[]).filter(p=>state.filter==='all'||p.kind==='question');
  return '<div class="shell uc"><div class="uc-head"><div><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p><p class="uc-members small"><span aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p></div>'+
  '<div class="uc-me"><span>'+esc(t('welcome'))+' <strong>'+esc(me.name||'')+'</strong></span><button type="button" class="uc-link" data-uc-logout>'+esc(t('logout'))+'</button></div></div>'+
+ pushControls()+ 
  '<div class="uc-layout"><div class="uc-main">'+'<details class="uc-about uc-about-feed" data-uc-about'+(aboutOpen?' open':'')+'><summary>'+esc(t('aboutTitle'))+'</summary><p>'+esc(t('aboutText'))+'</p></details>'+introPrompt()+composer()+(state.notice?'<p class="uc-notice" role="status">'+esc(state.notice)+'</p>':'')+
  '<div class="uc-filters" role="tablist"><button type="button" role="tab" aria-selected="'+(state.filter==='all')+'" data-uc-filter="all">'+esc(t('all'))+'</button><button type="button" role="tab" aria-selected="'+(state.filter==='question')+'" data-uc-filter="question">'+esc(t('questions'))+'</button></div>'+
  (posts.length?posts.map(postView).join(''):'<p class="uc-empty">'+esc(t('empty'))+'</p>')+'</div>'+
@@ -445,6 +512,8 @@ document.addEventListener('submit',async e=>{
 });
 
 document.addEventListener('click',async e=>{
+ const pushBtn=e.target.closest?.('[data-uc-push]');
+ if(pushBtn){e.preventDefault();if(pushBtn.getAttribute('data-uc-push')==='on')enablePush();else disablePush();return;}
  const el=e.target.closest?.('[data-uc-directory],[data-uc-back],[data-uc-compose],[data-uc-cancel],[data-uc-logout],[data-uc-like],[data-uc-comments],[data-uc-report],[data-uc-report-comment],[data-uc-delete],[data-uc-delete-comment],[data-uc-filter],[data-uc-remove-photo],[data-uc-reload],[data-uc-intro],[data-uc-intro-later]');
  if(!el)return;
  e.preventDefault();
