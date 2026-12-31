@@ -57,8 +57,21 @@ function showParticipant(p){
  const approved=p.status==='approved';
  document.getElementById('participant-result').innerHTML='<div><strong>'+esc(p.name)+'</strong> #'+esc(String(p.participant_number).padStart(4,'0'))+
  '<p>Huidig e-mailadres: '+esc(p.email||'Nog geen e-mailadres')+'</p>'+
- (approved?'<form id="participant-email-form"><label>E-mailadres voor de community<input id="participant-email" type="email" autocomplete="off" maxlength="254" required value="'+esc(p.email)+'"></label><button class="button" type="submit">'+(p.email?'E-mailadres wijzigen':'E-mailadres opslaan en toegang activeren')+'</button></form>':'<p>Deze deelnemer is nog niet goedgekeurd.</p>')+'</div>';
+ (approved?'<form id="participant-email-form"><label>E-mailadres voor UWFL Floorum<input id="participant-email" type="email" autocomplete="off" maxlength="254" required value="'+esc(p.email)+'"></label><button class="button" type="submit">'+(p.email?'E-mailadres wijzigen':'E-mailadres opslaan en toegang activeren')+'</button></form>':'<p>Deze deelnemer is nog niet goedgekeurd.</p>')+
+ '<p>Floorum-wachtwoord: '+(p.password_set?'ingesteld':'nog niet ingesteld')+'</p>'+
+ (p.password_set?'<button type="button" class="button secondary" id="participant-reset-password">Wachtwoord resetten</button>':'')+'</div>';
 }
+document.getElementById('participant-result').addEventListener('click',async e=>{
+ const b=e.target.closest('#participant-reset-password');if(!b||!selectedParticipant)return;
+ const p=selectedParticipant;
+ if(!confirm('Het wachtwoord van '+p.name+' verwijderen en alle sessies beëindigen? De deelnemer moet via een nieuwe e-maillink opnieuw een wachtwoord aanmaken.'))return;
+ b.disabled=true;participantMessage('');
+ try{
+  const out=await call('admin_reset_password',{participant_number:p.participant_number});
+  showParticipant(out.participant);
+  participantMessage('Wachtwoord verwijderd en sessies beëindigd. De deelnemer moet opnieuw activeren via e-mail.');
+ }catch(err){participantMessage(participantError(err),true);b.disabled=false;}
+});
 document.getElementById('participant-search').addEventListener('submit',async e=>{
  e.preventDefault();participantMessage('');
  document.getElementById('participant-result').innerHTML='';selectedParticipant=null;
@@ -75,7 +88,9 @@ document.getElementById('participant-result').addEventListener('submit',async e=
  try{
   const out=await call('admin_set_email',{participant_number:p.participant_number,email,previous_email:p.email});
   showParticipant(out.participant);
-  participantMessage('Opgeslagen. De deelnemer kan nu inloggen op UWFL Community met dit e-mailadres.');
+  participantMessage(p.email.toLowerCase()!==email.toLowerCase()||!out.participant.password_set
+   ? (out.participant.password_set?'Opgeslagen. Het wachtwoord blijft hetzelfde; bestaande sessies zijn beëindigd.':'Opgeslagen. De deelnemer kan via dit e-mailadres een activatielink aanvragen.')
+   : 'Opgeslagen. Het e-mailadres is ongewijzigd.');
  }catch(err){participantMessage(participantError(err),true);b.disabled=false;}
 });
 })();

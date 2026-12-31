@@ -1,6 +1,6 @@
 'use strict';
-// UWFL Community: members-only feed for approved participants.
-// Login = participant number + the email on the registration. The server issues a signed,
+// UWFL Floorum: members-only feed for approved participants.
+// Members activate by email and log in with a participant number or email + password. The server issues a signed,
 // expiring session token; every read and write verifies it and re-checks approval.
 // Emails are never returned. Tables have RLS with no anon access; only this function (service key) reads them.
 const crypto = require('node:crypto');
@@ -12,6 +12,7 @@ async function db(path, options = {}) {
   catch (error) { if (error instanceof SyntaxError && options.method && options.method !== 'GET') return []; throw error; }
 }
 
+const authLib = require('../lib/community-auth');
 const SESSION_HOURS = 24 * 90;
 const MAX_POST = 2000, MAX_COMMENT = 1000, MAX_REASON = 500, MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
@@ -21,8 +22,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const b64u = buf => Buffer.from(buf).toString('base64url');
 function secret() { return crypto.createHmac('sha256', config().key).update('uwfl-community-session-v1').digest(); }
 function emailTag(value) { return crypto.createHmac('sha256', secret()).update('email:' + String(value || '').trim().toLowerCase()).digest('base64url').slice(0, 22); }
-function sign(participantNumber, email) {
-  const payload = b64u(JSON.stringify({ n: participantNumber, e: emailTag(email), exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600, r: crypto.randomBytes(8).toString('hex') }));
+function sign(participantNumber, email, version) {
+  const payload = b64u(JSON.stringify({ n: participantNumber, e: emailTag(email), v: version, exp: Math.floor(Date.now() / 1000) + SESSION_HOURS * 3600, r: crypto.randomBytes(8).toString('hex') }));
   const sig = b64u(crypto.createHmac('sha256', secret()).update(payload).digest());
   return payload + '.' + sig;
 }
@@ -35,8 +36,8 @@ function verify(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (!Number.isInteger(data.n) || data.n < 1 || !(data.exp > Date.now() / 1000)) return null;
-    return { n: data.n, e: data.e || '' };
+    if (!Number.isInteger(data.n) || data.n < 1 || !(data.exp > Date.now() / 1000) || typeof data.v !== 'string') return null;
+    return { n: data.n, e: data.e || '', v: data.v };
   } catch { return null; }
 }
 function bearer(event) {
@@ -47,12 +48,12 @@ async function member(event) {
   const session = verify(bearer(event));
   if (!session) fail(401, 'login_required');
   const number = session.n;
-  const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + number + '&status=eq.approved&limit=1');
-  if (!rows[0]) fail(401, 'login_required');
-  const stored = String(rows[0].email || '').trim().toLowerCase();
-  // Changing the email ends sessions created with the previous address.
+  const row = await authLib.lookup(number);
+  if (!row || row.status !== 'approved' || !row.password_hash || row.session_version !== session.v) fail(401, 'login_required');
+  const stored = String(row.email || '').trim().toLowerCase();
+  // Changing the email, password or approval status ends existing sessions.
   if (!stored || session.e !== emailTag(stored)) fail(401, 'login_required');
-  return { number, name: cleanName(rows[0].name) };
+  return { number, name: cleanName(row.name) };
 }
 function cleanName(name) {
   const value = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
@@ -68,22 +69,7 @@ function clean(value, max, required = true) {
 const uuid = value => { if (typeof value !== 'string' || !UUID.test(value)) fail(400, 'invalid_id'); return value.toLowerCase(); };
 const inList = ids => '(' + ids.join(',') + ')';
 
-async function login(event) {
-  limit(event, 10, 'community-login');
-  const data = body(event);
-  const number = String(data.participant_number ?? '').trim().replace(/^#/, '');
-  if (!/^[0-9]{1,9}$/.test(number) || +number < 1) fail(400, 'missing_credentials');
-  const supplied = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
-  const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + Number(number) + '&limit=1');
-  const row = rows[0];
-  const stored = String(row?.email || '').trim().toLowerCase();
-  // Every failed login returns the same error, so callers cannot tell which numbers exist or lack an email.
-  const valid = !!supplied && supplied.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplied);
-  const ok = !!row && row.status === 'approved' && !!stored && valid &&
-    crypto.timingSafeEqual(crypto.createHash('sha256').update(stored).digest(), crypto.createHash('sha256').update(supplied).digest());
-  if (!ok) fail(403, 'credentials_mismatch');
-  return { ok: true, token: sign(row.participant_number, stored), me: { participant_number: row.participant_number, name: cleanName(row.name) } };
-}
+const auth = authLib.create({ sign, cleanName });
 
 async function signedPhotos(ids) {
   const map = new Map();
@@ -305,7 +291,8 @@ async function adminParticipant(data) {
   const rows = await db('registrations?select=participant_number,name,email,status&participant_number=eq.' + number + '&limit=1');
   if (!rows[0]) fail(404, 'not_found');
   const r = rows[0];
-  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '' } };
+  const account = await authLib.lookup(number);
+  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '', password_set: !!account?.password_hash } };
 }
 async function adminSetEmail(data) {
   const number = adminNumber(data.participant_number);
@@ -324,8 +311,7 @@ async function adminSetEmail(data) {
     method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ email: value })
   });
   if (!Array.isArray(saved) || saved.length !== 1) fail(409, 'email_changed');
-  const r = saved[0];
-  return { ok: true, participant: { participant_number: r.participant_number, name: r.name || '', status: r.status, email: r.email || '' } };
+  return adminParticipant({ participant_number: number });
 }
 
 exports.handler = async event => {
@@ -341,9 +327,18 @@ exports.handler = async event => {
       if (action === 'admin_resolve') return reply(200, await adminResolve(data));
       if (action === 'admin_participant') return reply(200, await adminParticipant(data));
       if (action === 'admin_set_email') return reply(200, await adminSetEmail(data));
+      if (action === 'admin_reset_password') {
+        const number = adminNumber(data.participant_number);
+        await auth.adminReset({ participant_number: number });
+        return reply(200, await adminParticipant({ participant_number: number }));
+      }
       fail(400, 'invalid_action');
     }
-    if (action === 'login') return reply(200, await login(event));
+    if (action === 'login') return reply(200, await auth.login(event));
+    if (action === 'request_activation') return reply(200, await auth.requestLink(event));
+    if (action === 'check_activation') return reply(200, await auth.checkLink(event));
+    if (action === 'set_password') return reply(200, await auth.setPassword(event));
+    if (action === 'claim_activation_mail') return reply(200, await auth.claimMail(event));
     limit(event, 120, 'community');
     const me = await member(event);
     if (action === 'feed') return reply(200, await feed(me));
