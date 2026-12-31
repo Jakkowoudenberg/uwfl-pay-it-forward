@@ -126,7 +126,65 @@ const C={
 const lang=()=>{const l=(document.documentElement.lang||'en').slice(0,2).toLowerCase();return LANGS.includes(l)?l:'en';};
 const t=k=>{const row=C[k]||[k,k];return row[LANGS.indexOf(lang())]||row[1];};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const nl=s=>esc(s).replace(/\n/g,'<br>');
+function floorumLinkRanges(text) {
+ const value=String(text??'');
+ const pattern=/(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+ const out=[];
+ let m;
+ while((m=pattern.exec(value))!==null){
+  const start=m.index;
+  const prev=start>0?value[start-1]:'';
+  if(prev&&/[\p{L}\p{N}_@./\\:@-]/u.test(prev))continue;
+  let raw=m[0];
+  while(raw){
+   const last=raw[raw.length-1];
+   if(/[.,;:!?…。，、！？；：”’»›*_]/u.test(last)){
+    if(last==='_'&&!raw.slice(0,-1).includes('_'))break;
+    raw=raw.slice(0,-1);continue;
+   }
+   const pairs={')':'(',']':'[','}':'{'};
+   if(pairs[last]){
+    const open=pairs[last];
+    let opens=0,closes=0;
+    for(const ch of raw){if(ch===open)opens++;else if(ch===last)closes++;}
+    if(closes>opens){raw=raw.slice(0,-1);continue;}
+   }
+   break;
+  }
+  if(!raw)continue;
+  const href=/^www\./i.test(raw)?'https://'+raw:raw;
+  try{
+   const u=new URL(href);
+   if(u.protocol!=='http:'&&u.protocol!=='https:')continue;
+   if(!u.hostname)continue;
+   if(/^www\./i.test(raw)&&!/^www\.[^.\s/\\]+\.[^.\s/\\]+/i.test(raw))continue;
+   if(/^https?:\/\/[^/\\]/i.test(href)===false)continue;
+   out.push({start,end:start+raw.length,raw,href});
+  }catch{}
+ }
+ return out;
+}
+const linkedBody=value=>{
+ const escaped=esc(value);
+ // Work on escaped text. Escaped quotes and angle brackets delimit URLs.
+ const decode=v=>v.replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[e]));
+ const pattern=/(?:https?:\/\/|www\.)(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'])+/gi;
+ let result='',lastIndex=0,m;
+ while((m=pattern.exec(escaped))!==null){
+  const start=m.index;
+  const previous=decode(escaped.slice(Math.max(0,start-6),start));
+  const prev=previous?previous[previous.length-1]:'';
+  if(prev&&/[\p{L}\p{N}_@./\\:-]/u.test(prev))continue;
+  const raw=decode(m[0]);
+  const ranges=floorumLinkRanges(raw);
+  if(!ranges.length||ranges[0].start!==0)continue;
+  const link=ranges[0];
+  result+=escaped.slice(lastIndex,start)+'<a class="uc-url" href="'+esc(link.href)+'" target="_blank" rel="nofollow noopener noreferrer ugc">'+esc(link.raw)+'</a>';
+  lastIndex=start+esc(link.raw).length;
+ }
+ return result+escaped.slice(lastIndex);
+};
+const nl=s=>linkedBody(s).replace(/\n/g,'<br>');
 const heart='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13Z"/></svg>';
 
 // UX gate only: access to community data is still decided by the server session.

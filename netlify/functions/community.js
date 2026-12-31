@@ -408,17 +408,96 @@ async function officialComment(data, operation, event) {
   return { ok: true, id: rows[0].id, post_id: rows[0].post_id };
 }
 
+async function moderateMember(data, operation, event) {
+  const id = uuid(data.id);
+  let type = data.type;
+  if (type !== undefined && type !== 'post' && type !== 'comment') fail(400, 'invalid_fields');
+  const note = clean(data.note, MAX_REASON, false);
+  const actor = event.uwflActor
+    ? { kind: event.uwflActor.kind, id: event.uwflActor.id, label: event.uwflActor.label, role: event.uwflActor.role }
+    : { kind: 'floorum_admin_token', id: null, label: 'UWFL Floorum admin token', role: 'owner' };
+  const { url, key } = config();
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let row = null;
+    for (const candidate of type ? [type] : ['post', 'comment']) {
+      const table = candidate === 'post' ? 'community_posts' : 'community_comments';
+      const rows = await db(table + '?select=id,body,official,participant_number' + (candidate === 'comment' ? ',post_id' : '') + '&id=eq.' + id);
+      if (rows[0]) { row = rows[0]; type = candidate; break; }
+    }
+    if (!row) fail(404, 'not_found');
+    if (row.official || Number(row.participant_number) <= 0) fail(403, 'official_content');
+    const stripped = operation === 'strip_links' ? require('../lib/floorum-links').stripLinks(row.body) : null;
+    const postId = type === 'post' ? row.id : row.post_id;
+    if (stripped && !stripped.removed) {
+      return { ok: true, type, id, post_id: postId, removed: 0, body: row.body };
+    }
+    const limit = type === 'post' ? 8000 : 4000;
+    // If replacing many very short links exceeds the storage limit, hide the content instead.
+    const hide = operation === 'hide' || (stripped && [...stripped.body].length > limit);
+    const detail = { note: note || null };
+    if (stripped) Object.assign(detail, { removed: stripped.removed, links: stripped.links, hidden: hide });
+    const response = await fetch(url + '/rest/v1/rpc/community_moderate_member', {
+      method: 'POST',
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        p_type: type, p_id: id, p_operation: hide ? 'hide' : 'strip_links',
+        p_expected: row.body, p_body: stripped ? stripped.body : null,
+        p_detail: detail, p_actor: actor
+      }),
+      signal: AbortSignal.timeout(18000)
+    });
+    if (!response.ok) fail(502, 'service_unavailable');
+    const result = await response.json();
+    if (result?.error === 'conflict') continue;
+    if (result?.error) fail(result.error === 'not_found' ? 404 : result.error === 'official_content' ? 403 : 400, result.error);
+    if (!result?.ok) fail(502, 'service_unavailable');
+    return stripped
+      ? { ok: true, type, id, post_id: postId, removed: stripped.removed, hidden: hide, ...(hide ? {} : { body: stripped.body }) }
+      : { ok: true, type, id, post_id: postId, hidden: true };
+  }
+  fail(409, 'conflict');
+}
+
+async function editMemberContent(me, data, event, type) {
+  limit(event, 30, 'community-edit-' + me.number);
+  const id = uuid(type === 'post' ? data.post_id : data.comment_id);
+  const text = clean(data.body, type === 'post' ? MAX_POST : MAX_COMMENT, true);
+  const table = type === 'post' ? 'community_posts' : 'community_comments';
+  const rows = await db(table + '?select=id,body' + (type === 'comment' ? ',post_id' : '') +
+    '&id=eq.' + id + '&participant_number=eq.' + me.number + '&official=eq.false&hidden=eq.false');
+  if (!rows[0]) fail(404, 'not_found');
+  const postId = type === 'post' ? id : rows[0].post_id;
+  await visiblePost(postId);
+  // Do not overwrite a moderation change that happened after this read.
+  const { url, key } = config();
+  const response = await fetch(url + '/rest/v1/rpc/community_edit_member', {
+    method: 'POST',
+    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_type: type, p_id: id, p_member: me.number, p_expected: rows[0].body, p_body: text }),
+    signal: AbortSignal.timeout(18000)
+  });
+  if (!response.ok) fail(502, 'service_unavailable');
+  const result = await response.json();
+  if (result?.error) fail(result.error === 'not_found' ? 404 : 409, result.error);
+  if (!result?.ok) fail(502, 'service_unavailable');
+  if (require('../lib/floorum-links').extractLinks(text).length) {
+    await push.queue({ kind: type, post_id: postId, comment_id: type === 'comment' ? id : null, webhook: true, edited: true }, event);
+  }
+  return { ok: true, id };
+}
+
 async function officialAdmin(event, action) {
   const token = event.headers?.['x-uwfl-floorum-token'] || event.headers?.['X-UWFL-Floorum-Token'];
   if (token === undefined) {
     const staff = require('../lib/admin-staff');
-    const helperOk = ['admin_list','admin_hide','admin_resolve','admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin'];
+    const helperOk = ['admin_list','admin_hide','admin_resolve','admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin','admin_moderate_strip_links','admin_moderate_hide'];
     const actor = await staff.requireActor(event, helperOk.includes(action) ? ['owner','helper'] : ['owner']);
     event.uwflActor = actor;
     return;
   }
   const expected = process.env.UWFL_FLOORUM_ADMIN_TOKEN || '';
-  const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin','admin_official_show','admin_official_comment','admin_official_comment_edit','admin_official_comment_delete'];
+  const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin','admin_official_show','admin_official_comment','admin_official_comment_edit','admin_official_comment_delete','admin_moderate_strip_links','admin_moderate_hide'];
   if (!expected || expected.length < 32 || typeof token !== 'string' ||
       !crypto.timingSafeEqual(crypto.createHash('sha256').update(token).digest(), crypto.createHash('sha256').update(expected).digest())) {
     limit(event,20,'admin-failure');
@@ -500,6 +579,8 @@ exports.handler = async event => {
         try { await deletePhotos(existing.photo_ids || []); } catch { console.error('Official post deleted; photo cleanup failed'); }
         return audited(reply(200, { ok:true }), existing.id);
       }
+      if (action === 'admin_moderate_strip_links') return reply(200, await moderateMember(data, 'strip_links', event));
+      if (action === 'admin_moderate_hide') return reply(200, await moderateMember(data, 'hide', event));
       if (action === 'admin_hide') return audited(reply(200, await adminHide(data)));
       if (action === 'admin_resolve') return audited(reply(200, await adminResolve(data)));
       if (action === 'admin_participant') return audited(reply(200, await adminParticipant(data)));
@@ -532,6 +613,8 @@ exports.handler = async event => {
     if (action === 'likers') return reply(200, await likers(data));
     if (action === 'comment') return reply(200, await comment(me, data, event));
     if (action === 'report') return reply(200, await report(me, data));
+    if (action === 'edit_post') return reply(200, await editMemberContent(me, data, event, 'post'));
+    if (action === 'edit_comment') return reply(200, await editMemberContent(me, data, event, 'comment'));
     if (action === 'delete') return reply(200, await remove(me, data));
     if (action === 'dismiss_intro') return reply(200, await dismissIntro(me.number));
     fail(400, 'invalid_action');

@@ -12,6 +12,64 @@ async function call(action,data={}){
  if(!r.ok||out.ok===false)throw Error(out.error||'error');
  return out;
 }
+function floorumLinkRanges(text) {
+ const value=String(text??'');
+ const pattern=/(?:https?:\/\/|www\.)[^\s<>"'`]+/gi;
+ const out=[];
+ let m;
+ while((m=pattern.exec(value))!==null){
+  const start=m.index;
+  const prev=start>0?value[start-1]:'';
+  if(prev&&/[\p{L}\p{N}_@./\\:@-]/u.test(prev))continue;
+  let raw=m[0];
+  while(raw){
+   const last=raw[raw.length-1];
+   if(/[.,;:!?…。，、！？；：”’»›*_]/u.test(last)){
+    if(last==='_'&&!raw.slice(0,-1).includes('_'))break;
+    raw=raw.slice(0,-1);continue;
+   }
+   const pairs={')':'(',']':'[','}':'{'};
+   if(pairs[last]){
+    const open=pairs[last];
+    let opens=0,closes=0;
+    for(const ch of raw){if(ch===open)opens++;else if(ch===last)closes++;}
+    if(closes>opens){raw=raw.slice(0,-1);continue;}
+   }
+   break;
+  }
+  if(!raw)continue;
+  const href=/^www\./i.test(raw)?'https://'+raw:raw;
+  try{
+   const u=new URL(href);
+   if(u.protocol!=='http:'&&u.protocol!=='https:')continue;
+   if(!u.hostname)continue;
+   if(/^www\./i.test(raw)&&!/^www\.[^.\s/\\]+\.[^.\s/\\]+/i.test(raw))continue;
+   if(/^https?:\/\/[^/\\]/i.test(href)===false)continue;
+   out.push({start,end:start+raw.length,raw,href});
+  }catch{}
+ }
+ return out;
+}
+const linkedBody=value=>{
+ const escaped=esc(value);
+ // Work on escaped text. Escaped quotes and angle brackets delimit URLs.
+ const decode=v=>v.replace(/&(amp|lt|gt|quot|#39);/g,(_,e)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[e]));
+ const pattern=/(?:https?:\/\/|www\.)(?:(?!&(?:lt|gt|quot|#39);)[^\s<>"'])+/gi;
+ let result='',lastIndex=0,m;
+ while((m=pattern.exec(escaped))!==null){
+  const start=m.index;
+  const previous=decode(escaped.slice(Math.max(0,start-6),start));
+  const prev=previous?previous[previous.length-1]:'';
+  if(prev&&/[\p{L}\p{N}_@./\\:-]/u.test(prev))continue;
+  const raw=decode(m[0]);
+  const ranges=floorumLinkRanges(raw);
+  if(!ranges.length||ranges[0].start!==0)continue;
+  const link=ranges[0];
+  result+=escaped.slice(lastIndex,start)+'<a class="uc-url" href="'+esc(link.href)+'" target="_blank" rel="nofollow noopener noreferrer ugc">'+esc(link.raw)+'</a>';
+  lastIndex=start+esc(link.raw).length;
+ }
+ return result+escaped.slice(lastIndex);
+};
 const when=iso=>{try{return new Date(iso).toLocaleString('nl-NL');}catch{return '';}};
 async function load(){
  const data=await call('admin_list');
@@ -22,10 +80,10 @@ async function load(){
  document.getElementById('posts').innerHTML=data.posts.map(p=>{
   const reps=reportsFor(p.id);
   return '<article class="ca-post'+(p.hidden?' is-hidden':'')+'"><strong>'+esc(p.author_name)+'</strong> '+(p.official?'· Officieel · UWFL':'#'+String(p.participant_number).padStart(4,'0'))+(p.pinned?' · Vastgezet':'')+' · '+esc(when(p.created_at))+(p.kind==='question'?' · Vraag':p.kind==='intro'?' · Intro':'')+(p.hidden?' · <b>Verborgen</b>':'')+
-  '<p>'+esc(p.body).replace(/\n/g,'<br>')+'</p><div class="ca-photos">'+(p.photos||[]).map(ph=>'<img src="'+esc(ph.url)+'" alt="">').join('')+'</div>'+
+  '<p>'+linkedBody(p.body).replace(/\n/g,'<br>')+'</p><div class="ca-photos">'+(p.photos||[]).map(ph=>'<img src="'+esc(ph.url)+'" alt="">').join('')+'</div>'+
   reps.map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
   '<div class="ca-row"><button data-hide-post="'+esc(p.id)+'" data-hidden="'+(!p.hidden)+'">'+(p.hidden?'Weer tonen':'Verbergen')+'</button>'+(p.official?'<button type="button" data-official-edit="'+esc(p.id)+'">Bewerken</button><button type="button" data-official-pin="'+esc(p.id)+'">'+(p.pinned?'Losmaken':'Vastzetten')+'</button><button type="button" data-official-delete="'+esc(p.id)+'">Verwijderen</button>':'')+'</div>'+
-  p.comments.map(c=>'<div class="ca-comment"><strong>'+esc(c.author_name)+'</strong> #'+String(c.participant_number).padStart(4,'0')+(c.hidden?' · <b>Verborgen</b>':'')+'<br>'+esc(c.body)+
+  p.comments.map(c=>'<div class="ca-comment"><strong>'+esc(c.author_name)+'</strong> #'+String(c.participant_number).padStart(4,'0')+(c.hidden?' · <b>Verborgen</b>':'')+'<br>'+linkedBody(c.body).replace(/\n/g,'<br>')+
    reportsFor(p.id,c.id).map(r=>'<div class="ca-report">Melding van #'+String(r.reporter_number).padStart(4,'0')+(r.resolved?' (afgehandeld)':'')+': '+esc(r.reason||'—')+'</div>').join('')+
    '<div class="ca-row"><button data-hide-comment="'+esc(c.id)+'" data-hidden="'+(!c.hidden)+'">'+(c.hidden?'Reactie weer tonen':'Reactie verbergen')+'</button></div></div>').join('')+
   '</article>';

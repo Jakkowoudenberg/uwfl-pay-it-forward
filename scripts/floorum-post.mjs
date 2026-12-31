@@ -16,9 +16,14 @@ const usage = `Usage:
   node scripts/floorum-post.mjs comment <postId> "text"
   node scripts/floorum-post.mjs comment-edit <commentId> "text"
   node scripts/floorum-post.mjs comment-delete <commentId>
+  node scripts/floorum-post.mjs strip-links <postId|commentId> [--comment] [--note "text"]
+  node scripts/floorum-post.mjs remove <postId> [--note "text"]
+  node scripts/floorum-post.mjs remove-comment <commentId> [--note "text"]
 
 Options:
   --text-file <path>   Read the text from a UTF-8 file
+  --comment            With strip-links: treat the id as a comment
+  --note <text>        Reason recorded in the moderation log
   --dry-run            Compress and check input without publishing
   --local              Use the local test server at http://localhost:8797
 
@@ -48,7 +53,7 @@ print(json.dumps({'fileData':data,'width':im.width,'height':im.height}))
 async function main() {
   const args=process.argv.slice(2);
   if(!args.length||args.includes('--help')||args.includes('-h')){console.log(usage);return;}
-  let pin,clear=false,dry=false,local=false,textFile=null;
+  let pin,clear=false,dry=false,local=false,textFile=null,isComment=false,note=null;
   const pos=[];
   for(let i=0;i<args.length;i++){
     const a=args[i];
@@ -58,6 +63,12 @@ async function main() {
     }else if(a==='--clear-photos')clear=true;
     else if(a==='--dry-run')dry=true;
     else if(a==='--local')local=true;
+    else if(a==='--comment')isComment=true;
+    else if(a==='--note'){
+      if(args[i+1]===undefined||args[i+1].startsWith('--'))throw Error('--note needs text');
+      note=args[++i].trim();
+      if(note.length>500)throw Error('Maximum 500 characters for a note');
+    }
     else if(a==='--text-file'){
       if(!args[i+1])throw Error('--text-file needs a path');
       textFile=args[++i];
@@ -65,7 +76,7 @@ async function main() {
     else pos.push(a);
   }
   let command='create';
-  if(['list','edit','pin','unpin','delete','create','show','comment','comment-edit','comment-delete'].includes(pos[0]))command=pos.shift();
+  if(['list','edit','pin','unpin','delete','create','show','comment','comment-edit','comment-delete','strip-links','remove','remove-comment'].includes(pos[0]))command=pos.shift();
   const base=local?'http://localhost:8797':'https://unitedwoodfloorlayers.com';
   let token;
   function credential(){
@@ -90,6 +101,20 @@ async function main() {
     return;
   }
   let id;
+  if(['strip-links','remove','remove-comment'].includes(command)){
+    id=pos.shift();
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||''))throw Error('A valid id is required');
+    if(pos.length||pin!==undefined||clear||textFile)throw Error(usage);
+    if(isComment&&command!=='strip-links')throw Error(usage);
+    const data={id};
+    if(command==='remove')data.type='post';
+    if(command==='remove-comment'||isComment)data.type='comment';
+    if(note!==null)data.note=note;
+    if(dry){console.log(JSON.stringify({dry_run:true,command,...data}));return;}
+    console.log(JSON.stringify(await call(command==='strip-links'?'admin_moderate_strip_links':'admin_moderate_hide',data)));
+    return;
+  }
+  if(isComment||note!==null)throw Error('--comment and --note are only available for moderation commands');
   if(['show','comment','comment-edit','comment-delete'].includes(command)){
     id=pos.shift();
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id||''))throw Error('A valid id is required');

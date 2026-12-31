@@ -18,7 +18,7 @@ exports.handler = async event => {
   let job = {};
   try { job = JSON.parse(event.body || '{}'); } catch { return { statusCode: 400, body: '' }; }
   if (!job || typeof job !== 'object') return { statusCode: 400, body: '' };
-  const tasks = [Promise.resolve().then(() => push.dispatch(job)).catch(() => console.error('push_dispatch_failed'))];
+  const tasks = [Promise.resolve().then(() => job.edited === true ? undefined : push.dispatch(job)).catch(() => console.error('push_dispatch_failed'))];
   if (job.webhook === true) {
     tasks.push(Promise.resolve().then(() => webhook.deliver(job)).catch(() => console.error('floorum_webhook_failed')));
   }
