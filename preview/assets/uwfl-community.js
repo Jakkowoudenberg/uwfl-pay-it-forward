@@ -14,6 +14,8 @@ const KEY='uwfl_community_session';
 const LANGS=['nl','en','de','fr','es','it','pt','pl'];
 // order: nl, en, de, fr, es, it, pt, pl
 const C={
+ loginTabFirst:["Eerste keer? Deelnemersnummer + e-mail","First time? Participant number + email","Zum ersten Mal? Teilnehmernummer + E-Mail","Première fois ? Numéro de participant + e-mail","¿Primera vez? Número de participante + correo","Prima volta? Numero partecipante + email","Primeira vez? Número de participante + e-mail","Pierwszy raz? Numer uczestnika + e-mail"],
+ loginTabBack:["Al eerder ingelogd? Deelnemersnummer + wachtwoord","Logged in before? Participant number + password","Schon einmal angemeldet? Teilnehmernummer + Passwort","Déjà connecté ? Numéro de participant + mot de passe","¿Ya iniciaste sesión antes? Número de participante + contraseña","Hai già effettuato l’accesso? Numero partecipante + password","Já entrou antes? Número de participante + palavra-passe","Logowałeś się wcześniej? Numer uczestnika + hasło"],
  official:["Officieel · UWFL","Official · UWFL","Offiziell · UWFL","Officiel · UWFL","Oficial · UWFL","Ufficiale · UWFL","Oficial · UWFL","Oficjalne · UWFL"],
  pinned:["Vastgezet","Pinned","Angepinnt","Épinglé","Fijado","In evidenza","Fixado","Przypięte"],
  edited:["bewerkt","edited","bearbeitet","modifié","editado","modificato","editado","edytowano"],
@@ -189,9 +191,9 @@ function authError(err){
 }
 let aboutOpen=false;
 function aboutFloorum(){return '<section class="uc-about"><h2>'+esc(t('aboutTitle'))+'</h2><p>'+esc(t('aboutText'))+'</p></section>';}
-function authHeader(intro){
+function authHeader(intro, tabs){
  return '<div class="shell uc"><section class="uc-gate" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1 id="uc-title">'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p>'+
- '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+aboutFloorum()+(intro?'<p class="uc-lead">'+esc(intro)+'</p>':'');
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+(tabs||'')+aboutFloorum()+(intro?'<p class="uc-lead">'+esc(intro)+'</p>':'');
 }
 function authEnd(){return '<p class="uc-directory-link"><a href="#participants">'+esc(t('directory'))+' ↗</a></p></section></div>';}
 function authAlert(){return state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p></div>':'';}
@@ -203,6 +205,13 @@ function loadAuthConfig(){
  call('auth_config',{},false).then(out=>{mailReady=out.password_login===true;})
  .catch(()=>{mailReady='error';}).finally(()=>paint());
 }
+
+function loginTabs(active){
+ return '<div class="uc-login-tabs" role="tablist" aria-label="Login">'+
+  '<button type="button" role="tab" class="uc-login-tab" data-uc-auth="'+(mailReady?'request':'login')+'" aria-selected="'+(active==='first'?'true':'false')+'">'+esc(t('loginTabFirst'))+'</button>'+
+  '<button type="button" role="tab" class="uc-login-tab" data-uc-auth="password" aria-selected="'+(active==='password'?'true':'false')+'">'+esc(t('loginTabBack'))+'</button>'+
+  '</div>';
+}
 function gate(){
  const disabled=state.busy?' disabled':'';
  if(mailReady===null)loadAuthConfig();
@@ -212,17 +221,16 @@ function gate(){
    : '<p class="uc-loading" role="status">'+esc(t('loading'))+'</p>')+contactHint()+authEnd();
  }
  if(!mailReady&&authView!=='password'){
-  return authHeader(t('fallbackIntro'))+
+  return authHeader(t('fallbackIntro'), loginTabs('first'))+
    '<form id="uc-email-login" class="uc-form" novalidate><label>'+esc(t('number'))+'<input name="number" inputmode="numeric" autocomplete="off" required maxlength="10" placeholder="#0000" value="'+esc(authFields.number)+'"></label>'+
    '<label>'+esc(t('email'))+'<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(authFields.email)+'"></label>'+
    (state.error?'<div class="uc-error" role="alert"><p>'+esc(state.error)+'</p>'+contactLink()+'</div>':'')+
    '<button class="button" type="submit"'+disabled+'>'+esc(t('login'))+'</button></form>'+
-   '<div class="uc-auth-links"><button type="button" class="uc-link" data-uc-auth="password">'+esc(t('usePassword'))+'</button></div>'+
    (state.error?'':contactHint())+authEnd();
  }
  if(authView==='request'||authView==='forgot'){
   const title=authView==='forgot'?t('forgot'):t('activateTitle');
-  return authHeader('')+'<h2 class="uc-auth-title">'+esc(title)+'</h2><p class="uc-lead">'+esc(t('requestIntro'))+'</p>'+
+  return authHeader('', loginTabs('first'))+'<h2 class="uc-auth-title">'+esc(title)+'</h2><p class="uc-lead">'+esc(t('requestIntro'))+'</p>'+
    (authSent?'<p class="uc-notice" role="status">'+esc(t('linkSent'))+'</p>':'')+
    '<form id="uc-request" class="uc-form" novalidate><label>'+esc(t('number'))+'<input name="number" inputmode="numeric" autocomplete="off" required maxlength="10" placeholder="#0000" value="'+esc(authFields.number)+'"></label>'+
    '<label>'+esc(t('email'))+'<input name="email" type="email" autocomplete="email" required maxlength="254" value="'+esc(authFields.email)+'"></label>'+
@@ -230,7 +238,7 @@ function gate(){
    '<div class="uc-auth-links"><button type="button" class="uc-link" data-uc-auth="login">'+esc(t('backLogin'))+'</button></div>'+
    contactHint()+authEnd();
  }
- return authHeader(t('gateIntro'))+
+ return authHeader(t('gateIntro'), loginTabs('password'))+
  '<form id="uc-login" class="uc-form" novalidate><label>'+esc(t('identifier'))+'<input name="identifier" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="254" value="'+esc(authFields.identifier)+'"></label>'+
  '<label>'+esc(t('password'))+'<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>'+
  authAlert()+'<button class="button" type="submit"'+disabled+'>'+esc(t('login'))+'</button></form>'+
@@ -343,7 +351,7 @@ function installView(){
   content+='<p class="uc-hint">'+esc(t('installHint'))+'</p>';
  }
  return '<div class="shell uc"><section class="uc-gate uc-install" aria-labelledby="uc-title"><div class="eyebrow">UWFL · Pay It Forward</div><h1>'+t('title')+'</h1><p class="uc-subtitle">'+esc(t('floorumSubtitle'))+'</p>'+
- '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+aboutFloorum()+
+ '<p class="uc-members"><span class="uc-lock" aria-hidden="true">🔒</span> '+esc(t('membersOnly'))+'</p>'+(tabs||'')+aboutFloorum()+
  '<h2 id="uc-title" class="uc-install-title">'+esc(t('installTitle'))+'</h2><p class="uc-lead">'+esc(t('installIntro'))+'</p>'+content+
  '<p class="uc-directory-link"><a href="#participants">'+esc(t('directory'))+' ↗</a></p></section></div>';
 }
@@ -564,7 +572,7 @@ window.addEventListener('storage',e=>{
 // The main app page does not load production.js, so app-tools does not register its worker here.
 window.addEventListener('load',()=>{
  if(location.origin==='https://unitedwoodfloorlayers.com'&&'serviceWorker' in navigator)
-  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
+  navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{});
 });
 
 document.addEventListener('input',e=>{

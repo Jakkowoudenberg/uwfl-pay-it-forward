@@ -1,3 +1,4 @@
+// uwfl-sw login-tabs-20261231
 // Keep installation available and always load current pages from the network.
 // Never cache registrations, moderation data, API responses or uploaded photos.
 self.addEventListener('install',()=>self.skipWaiting());
