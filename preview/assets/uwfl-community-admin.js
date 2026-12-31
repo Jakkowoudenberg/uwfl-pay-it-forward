@@ -1,11 +1,13 @@
 (()=>{
 'use strict';
 const API='/.netlify/functions/community';
-let key='';
+let key='',adminSession='',staffRole='';
+try{adminSession=sessionStorage.getItem('uwfl_admin_session')||'';}catch{}
+function authHeaders(){const h={'Content-Type':'application/json'};if(adminSession)h['X-Admin-Session']=adminSession;else h['X-Admin-Key']=key;return h;}
 let officialPosts=[];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function call(action,data={}){
- const r=await fetch(API,{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Key':key},body:JSON.stringify({action,...data})});
+ const r=await fetch(API,{method:'POST',cache:'no-store',headers:authHeaders(),body:JSON.stringify({action,...data})});
  const out=await r.json().catch(()=>({}));
  if(!r.ok||out.ok===false)throw Error(out.error||'error');
  return out;
@@ -29,11 +31,32 @@ async function load(){
   '</article>';
  }).join('')||'<p>Nog geen berichten.</p>';
 }
+function applyRole(){
+ const access=document.getElementById('participant-access');
+ if(access) access.hidden = staffRole==='helper';
+}
+async function enter(){
+ await load();
+ document.getElementById('login').hidden=true;
+ document.getElementById('list').hidden=false;
+ applyRole();
+}
 document.getElementById('login-form').addEventListener('submit',async e=>{
- e.preventDefault();key=document.getElementById('key').value;document.getElementById('key').value='';
- try{await load();document.getElementById('login').hidden=true;document.getElementById('list').hidden=false;}
- catch(err){key='';document.getElementById('login-error').textContent='Inloggen lukt niet.';}
+ e.preventDefault();
+ const email=(document.getElementById('staff-email')?.value||'').trim();
+ key=document.getElementById('key').value;document.getElementById('key').value='';
+ try{
+  if(email){
+   const r=await fetch('/.netlify/functions/admin-staff',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',email,password:key})});
+   const out=await r.json().catch(()=>({}));
+   if(!r.ok||!out.token) throw Error('login');
+   adminSession=out.token; staffRole=out.role; key='';
+   try{sessionStorage.setItem('uwfl_admin_session',adminSession);}catch{}
+  } else { adminSession=''; staffRole='owner'; try{sessionStorage.removeItem('uwfl_admin_session');}catch{} }
+  await enter();
+ }catch(err){key='';adminSession='';document.getElementById('login-error').textContent='Inloggen lukt niet.';}
 });
+if(adminSession){(async()=>{try{const r=await fetch('/.netlify/functions/admin-staff',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json','X-Admin-Session':adminSession},body:JSON.stringify({action:'me'})});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error('session');staffRole=out.role;await enter();}catch{adminSession='';try{sessionStorage.removeItem('uwfl_admin_session');}catch{}}})();}
 document.getElementById('reload').onclick=()=>load();
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-hide-post],[data-hide-comment]');if(!b)return;

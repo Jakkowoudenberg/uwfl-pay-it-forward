@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const { countryCode } = require('../../preview/assets/shipping-policy.js');
 const headers = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key',
+  'Access-Control-Allow-Headers': 'Content-Type, X-Admin-Key, X-Admin-Session',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Content-Type': 'application/json',
   'Cache-Control': 'no-store',
@@ -55,13 +55,24 @@ async function recaptcha(data, action) {
   const result = await response.json();
   if (!result.success || (result.action && result.action !== action) || Number(result.score || 0) < 0.4) fail(400, 'recaptcha_failed');
 }
-function admin(event) {
-  const given = String(event.headers?.['x-admin-key'] || event.headers?.['X-Admin-Key'] || '');
-  const expected = process.env.ADMIN_KEY || '';
-  if (!expected || !given || !crypto.timingSafeEqual(crypto.createHash('sha256').update(given).digest(), crypto.createHash('sha256').update(expected).digest())) {
-    limit(event, 20, 'admin-failure');
-    fail(401, 'Unauthorized');
+async function admin(event) {
+  // Owner password stays valid. Signed owner/helper sessions are checked separately.
+  // Helpers are refused on these owner-only management routes.
+  const staff = require('./admin-staff');
+  await staff.requireActor(event, ['owner']);
+}
+async function auditProtected(event) {
+  if (event.httpMethod !== 'POST' || !event.uwflActor) return;
+  const staff = require('./admin-staff');
+  const name = String(event.path || '').split('/').pop() || 'admin';
+  const q = event.queryStringParameters || {};
+  let action = name;
+  if (q.action) action = name + ':' + q.action;
+  else if (event.httpMethod === 'POST') {
+    try { const data = JSON.parse(event.body || '{}'); if (data && data.action) action = name + ':' + data.action; } catch {}
   }
+  const target = q.id || null;
+  await staff.audit(event.uwflActor, action, target, {});
 }
 const limits = new Map();
 function limit(event, max = 12, scope = 'submission') {
@@ -78,8 +89,10 @@ function endpoint(method, fn, protectedRoute = false) {
     if (event.httpMethod === 'OPTIONS') return reply(200, {});
     try {
       if (event.httpMethod !== method) fail(405, 'method_not_allowed');
-      if (protectedRoute) admin(event);
-      return reply(200, await fn(event));
+      if (protectedRoute) await admin(event);
+      const result = await fn(event);
+      if (protectedRoute) await auditProtected(event);
+      return reply(200, result);
     } catch (error) { return reply(error.status || 502, { ok: false, error: error.status ? error.message : 'service_unavailable' }); }
   };
 }

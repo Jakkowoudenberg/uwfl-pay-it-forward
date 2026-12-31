@@ -52,10 +52,14 @@ async function member(event) {
   const row = await authLib.lookup(number);
   const passwordSession = !!row?.password_hash && row.session_version === session.v;
   const fallbackSession = !communityMail.passwordMode() && !!row?.session_version && !row.password_hash && session.v === 'fallback:' + row.session_version;
-  if (!row || row.status !== 'approved' || (!passwordSession && !fallbackSession)) fail(401, 'login_required');
+  const founderSession = number === 1 && !!row?.session_version && session.v === 'founder:' + row.session_version;
+  if (!row || row.status !== 'approved' || (!passwordSession && !fallbackSession && !founderSession)) fail(401, 'login_required');
   const stored = String(row.email || '').trim().toLowerCase();
   // Changing the email, password or approval status ends existing sessions.
-  if (!stored || session.e !== emailTag(stored)) fail(401, 'login_required');
+  // Participant #1 may have no email; the founder session is tied to the empty address and the session version.
+  if (founderSession) {
+    if (session.e !== emailTag(stored)) fail(401, 'login_required');
+  } else if (!stored || session.e !== emailTag(stored)) fail(401, 'login_required');
   return { number, name: cleanName(row.name) };
 }
 function cleanName(name) {
@@ -125,7 +129,7 @@ async function feed(me) {
       const postLikes = likes.filter(l => l.post_id === p.id);
       return {
         id: p.id, kind: p.kind, body: p.body, created_at: p.created_at,
-        official: p.official === true, pinned: p.pinned === true, updated_at: p.updated_at || null,
+        official: p.official === true, founder: p.official !== true && Number(p.participant_number) === 1, pinned: p.pinned === true, updated_at: p.updated_at || null,
         author: { name: p.author_name, participant_number: p.participant_number },
         mine: !p.official && p.participant_number === me.number,
         photos: (p.photo_ids || []).map(id => photos.get(id)).filter(Boolean),
@@ -343,9 +347,15 @@ async function officialList() {
   const all = await adminList();
   return { ok:true, posts:all.posts.filter(p=>p.official).map(p=>({...p,comments:undefined})) };
 }
-function officialAdmin(event, action) {
+async function officialAdmin(event, action) {
   const token = event.headers?.['x-uwfl-floorum-token'] || event.headers?.['X-UWFL-Floorum-Token'];
-  if (token === undefined) return admin(event);
+  if (token === undefined) {
+    const staff = require('../lib/admin-staff');
+    const helperOk = ['admin_list','admin_hide','admin_resolve','admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin'];
+    const actor = await staff.requireActor(event, helperOk.includes(action) ? ['owner','helper'] : ['owner']);
+    event.uwflActor = actor;
+    return;
+  }
   const expected = process.env.UWFL_FLOORUM_ADMIN_TOKEN || '';
   const allowed = ['admin_official_list','admin_official_upload','admin_official_post','admin_official_edit','admin_official_delete','admin_official_pin'];
   if (!expected || expected.length < 32 || typeof token !== 'string' ||
@@ -395,31 +405,37 @@ exports.handler = async event => {
     if (event.httpMethod !== 'POST' && event.httpMethod !== 'GET') fail(405, 'method_not_allowed');
     const action = event.httpMethod === 'GET' ? 'feed' : String(body(event).action || '');
     if (action.startsWith('admin_')) {
-      officialAdmin(event, action);
+      await officialAdmin(event, action);
       const data = event.httpMethod === 'GET' ? {} : body(event);
-      if (action === 'admin_list') return reply(200, await adminList());
-      if (action === 'admin_official_list') return reply(200, await officialList());
-      if (action === 'admin_official_upload') return reply(200, await uploadPhoto(event, { number:0 }));
-      if (action === 'admin_official_post') return reply(200, await saveOfficial(data, false));
-      if (action === 'admin_official_edit') return reply(200, await saveOfficial(data, true));
+      const audited = async (result, target) => {
+        if (!['admin_list','admin_official_list','admin_participant'].includes(action) && event.uwflActor) {
+          await require('../lib/admin-staff').audit(event.uwflActor, 'community:' + action, target ?? data.post_id ?? data.comment_id ?? data.report_id ?? data.participant_number ?? null, {});
+        }
+        return result;
+      };
+      if (action === 'admin_list') return audited(reply(200, await adminList()));
+      if (action === 'admin_official_list') return audited(reply(200, await officialList()));
+      if (action === 'admin_official_upload') return audited(reply(200, await uploadPhoto(event, { number:0 })));
+      if (action === 'admin_official_post') return audited(reply(200, await saveOfficial(data, false)));
+      if (action === 'admin_official_edit') return audited(reply(200, await saveOfficial(data, true)));
       if (action === 'admin_official_pin') {
         if (typeof data.pinned !== 'boolean') fail(400, 'invalid_fields');
-        return reply(200, await officialRpc('community_pin_official', { p_id:uuid(data.post_id), p_pinned:data.pinned }));
+        return audited(reply(200, await officialRpc('community_pin_official', { p_id:uuid(data.post_id), p_pinned:data.pinned })));
       }
       if (action === 'admin_official_delete') {
         const existing = await officialPost(data.post_id);
         await db('community_posts?id=eq.' + existing.id + '&official=eq.true', { method:'DELETE', headers:{ Prefer:'return=representation' } });
         try { await deletePhotos(existing.photo_ids || []); } catch { console.error('Official post deleted; photo cleanup failed'); }
-        return reply(200, { ok:true });
+        return audited(reply(200, { ok:true }), existing.id);
       }
-      if (action === 'admin_hide') return reply(200, await adminHide(data));
-      if (action === 'admin_resolve') return reply(200, await adminResolve(data));
-      if (action === 'admin_participant') return reply(200, await adminParticipant(data));
-      if (action === 'admin_set_email') return reply(200, await adminSetEmail(data));
+      if (action === 'admin_hide') return audited(reply(200, await adminHide(data)));
+      if (action === 'admin_resolve') return audited(reply(200, await adminResolve(data)));
+      if (action === 'admin_participant') return audited(reply(200, await adminParticipant(data)));
+      if (action === 'admin_set_email') return audited(reply(200, await adminSetEmail(data)));
       if (action === 'admin_reset_password') {
         const number = adminNumber(data.participant_number);
         await auth.adminReset({ participant_number: number });
-        return reply(200, await adminParticipant({ participant_number: number }));
+        return audited(reply(200, await adminParticipant({ participant_number: number })));
       }
       fail(400, 'invalid_action');
     }

@@ -178,6 +178,27 @@ function create({sign,cleanName}) {
       ? normalize(data.identifier) : normalize(data.participant_number);
     const password=data.password;
     if(!identifier || identifier.length>254 || typeof password!=='string' || !password || password.length>256)fail(403,'credentials_mismatch');
+    // Participant #1 (Jakko) has no email on file and may use the existing admin password.
+    if(!identifier.includes('@') && numberOf(identifier)===1) {
+      await enforce('login-account',1,10,900,1);
+      const expected=process.env.ADMIN_KEY || '';
+      const given=password;
+      const matches=!!expected && crypto.timingSafeEqual(crypto.createHash('sha256').update(given).digest(), crypto.createHash('sha256').update(expected).digest());
+      const row=await lookup(1);
+      if(!matches || !row || row.status!=='approved' || Number(row.participant_number)!==1) fail(403,'credentials_mismatch');
+      if(!row.session_version) {
+        try {
+          await core.db('community_accounts?on_conflict=participant_number',{
+            method:'POST',
+            headers:{Prefer:'resolution=ignore-duplicates,return=representation'},
+            body:JSON.stringify({participant_number:1,registration_id:row.registration_id})
+          });
+        } catch(error) { if(!(error instanceof SyntaxError))throw error; }
+      }
+      const current=await lookup(1);
+      if(!current || current.status!=='approved' || !current.session_version) fail(403,'credentials_mismatch');
+      return session(current,'founder:'+current.session_version);
+    }
     let numbers=[];
     if(identifier.includes('@')) {
       if(validEmail(identifier))numbers=await emailMatches(identifier);
